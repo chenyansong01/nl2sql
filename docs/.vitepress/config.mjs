@@ -51,7 +51,8 @@ export default defineConfig({
         {
           text: 'M2 - Function Call',
           items: [
-            { text: '模块概述', link: '/modules/m2/overview' }
+            { text: '模块概述', link: '/modules/m2/overview' },
+            { text: 'Function Call 详解', link: '/modules/m2/function-call' }
           ]
         },
         {
