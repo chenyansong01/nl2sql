@@ -4,7 +4,7 @@
 # Core LangGraph and LangChain
 langgraph>=0.0.20
 langchain>=0.1.0
-langchain-openai>=0.0.5
+langchain-openai>=0.0.5  # 也支持兼容 OpenAI API 的服务 (DeepSeek, Qwen)
 langchain-community>=0.0.20
 
 # Configuration Management
@@ -21,6 +21,10 @@ sqlglot>=20.0.0
 # Vector Store and Embeddings (M6+)
 faiss-cpu>=1.7.4
 # chromadb>=0.4.0  # Alternative vector store
+
+# Local Embedding Models (M6+, 可选)
+# sentence-transformers>=2.2.0  # 用于本地 embedding (如 BGE 模型)
+# torch>=2.0.0  # sentence-transformers 依赖
 
 # Web Framework (M12+)
 fastapi>=0.110.0

@@ -45,9 +45,27 @@ pip install -r requirements.txt
 # 复制环境变量模板
 cp .env.example .env
 
-# 编辑 .env 文件,填入你的配置
-# 注意: M0 阶段不需要 OpenAI API Key,可以留空
+# 编辑 .env 文件,选择一个 LLM 提供商并填入 API Key
+# 注意: M0 阶段不需要 API Key,可以留空。M1 开始需要配置。
 ```
+
+**支持的 LLM 提供商** (推荐国内用户使用 DeepSeek 或 Qwen):
+- **DeepSeek** (推荐): 性价比高,国内访问快 - [获取 API Key](https://platform.deepseek.com/)
+- **Qwen** (通义千问): 阿里云生态 - [获取 API Key](https://dashscope.aliyun.com/)
+- **OpenAI** (可选): 需要科学上网
+
+**配置示例** (.env 文件):
+```bash
+# 使用 DeepSeek (推荐)
+LLM_PROVIDER=deepseek
+DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+# 或使用 Qwen
+# LLM_PROVIDER=qwen
+# QWEN_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+详细配置说明请查看: [docs/LLM_CONFIG_GUIDE.md](docs/LLM_CONFIG_GUIDE.md)
 
 ### 3. 运行测试
 ```bash
