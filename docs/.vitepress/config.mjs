@@ -43,7 +43,9 @@ export default defineConfig({
           text: 'M1 - 提示词工程',
           items: [
             { text: '模块概述', link: '/modules/m1/overview' },
-            { text: 'Prompt 设计', link: '/modules/m1/prompt-design' }
+            { text: '提示词工程详解', link: '/modules/m1/prompt-engineering' },
+            { text: 'LLM Client 设计', link: '/modules/m1/llm-client' },
+            { text: '实践任务', link: '/modules/m1/tasks' }
           ]
         },
         {
