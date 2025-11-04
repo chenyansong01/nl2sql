@@ -66,3 +66,9 @@ htmlcov/
 data/*.sql
 data/rag_corpus/*.jsonl
 eval/results/
+
+# Documentation (VitePress)
+docs/node_modules/
+docs/.vitepress/cache
+docs/.vitepress/dist
+docs/.temp
