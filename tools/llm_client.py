@@ -2,7 +2,14 @@
 LLM Client wrapper for NL2SQL system.
 Supports DeepSeek, Qwen, and OpenAI with unified interface.
 """
+import sys
+from pathlib import Path
 from typing import Dict, Any, Optional, List
+
+# Add project root to path
+project_root = Path(__file__).parent.parent
+sys.path.insert(0, str(project_root))
+
 from langchain_openai import ChatOpenAI
 from langchain_core.messages import HumanMessage, SystemMessage
 from configs.config import config
