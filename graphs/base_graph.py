@@ -5,6 +5,12 @@ M1: Added SQL generation using prompt engineering.
 """
 import sys
 import os
+from pathlib import Path
+
+# Add project root to path
+project_root = Path(__file__).parent.parent
+sys.path.insert(0, str(project_root))
+
 from langgraph.graph import StateGraph, END
 from datetime import datetime
 import uuid
@@ -16,12 +22,8 @@ if sys.platform == 'win32':
     sys.stdout = codecs.getwriter('utf-8')(sys.stdout.buffer, 'strict')
     sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer, 'strict')
 
-try:
-    from graphs.state import NL2SQLState
-    from graphs.nodes.generate_sql import generate_sql_node
-except ImportError:
-    from state import NL2SQLState
-    from nodes.generate_sql import generate_sql_node
+from graphs.state import NL2SQLState
+from graphs.nodes.generate_sql import generate_sql_node
 
 
 def parse_intent_node(state: NL2SQLState) -> NL2SQLState:

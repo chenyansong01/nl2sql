@@ -2,18 +2,17 @@
 SQL Generation Node for NL2SQL system.
 M1: Uses prompt engineering to generate SQL from natural language.
 """
+import sys
 from pathlib import Path
 from datetime import datetime
 from typing import Dict, Any
 
-try:
-    from graphs.state import NL2SQLState
-    from tools.llm_client import llm_client
-except ImportError:
-    from state import NL2SQLState
-    import sys
-    sys.path.insert(0, str(Path(__file__).parent.parent.parent))
-    from tools.llm_client import llm_client
+# Add project root to path
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root))
+
+from graphs.state import NL2SQLState
+from tools.llm_client import llm_client
 
 
 def load_prompt_template(template_name: str) -> str:
