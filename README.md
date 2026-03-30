@@ -1,8 +1,9 @@
-# M0-M1: 项目脚手架与提示词工程
+# M0-M2: 项目脚手架、提示词工程与数据库操作
 
 ## 模块目标
 - **M0**: 构建最小可运行 LangGraph 程序,具备基础输入输出与配置读取能力
 - **M1**: 使用提示词工程让 LLM 将自然语言转换为 SQL 语句
+- **M2**: 通过 Function Call 执行数据库操作,返回查询结果
 
 ## 关键功能点
 - ✅ 构建基础 State 结构
@@ -10,8 +11,12 @@
 - ✅ 统一读取 `.env` 与 `configs/dev.yaml`
 - ✅ M0 基础图结构: `parse_intent → echo → END`
 - ✅ M1 扩展图结构: `parse_intent → generate_sql → echo → END`
+- ✅ M2 扩展图结构: `parse_intent → generate_sql → execute_sql → echo → END`
 - ✅ 设计 NL2SQL 提示词模板 (Few-shot 学习)
 - ✅ 实现 SQL 生成节点
+- ✅ 实现数据库工具函数 (只读查询 + 安全防护)
+- ✅ 实现 SQL 执行节点
+- ✅ 自动创建示例数据库 (5 张表, 56 条数据)
 
 ## 项目结构
 ```
@@ -21,19 +26,29 @@ rookie-nl2sql/
 │   ├── base_graph.py         # 基础图实现
 │   └── nodes/
 │       ├── __init__.py
-│       └── generate_sql.py   # M1: SQL 生成节点
+│       ├── generate_sql.py   # M1: SQL 生成节点
+│       └── execute_sql.py    # M2: SQL 执行节点
+├── tools/
+│   ├── __init__.py
+│   └── db.py                 # M2: 数据库工具函数
 ├── prompts/
 │   └── nl2sql.txt           # M1: NL2SQL 提示词模板
 ├── configs/
 │   ├── config.py             # 配置加载器
 │   └── dev.yaml              # 开发环境配置
+├── data/
+│   └── chinook.db            # M2: 示例数据库 (自动生成)
+├── scripts/
+│   └── init_db.py            # M2: 数据库初始化脚本
 ├── tests/
 │   ├── test_m0_acceptance.py # M0 验收测试
-│   └── test_m1_acceptance.py # M1 验收测试
+│   ├── test_m1_acceptance.py # M1 验收测试
+│   └── test_m2_acceptance.py # M2 验收测试
 ├── docs/
 │   └── modules/
 │       ├── m0/               # M0 模块文档
-│       └── m1/               # M1 模块文档
+│       ├── m1/               # M1 模块文档
+│       └── m2/               # M2 模块文档
 ├── .env.example              # 环境变量模板
 ├── requirements.txt          # 依赖清单
 └── README.md                # 项目说明
@@ -96,6 +111,9 @@ python tests/test_m0_acceptance.py
 
 # 运行 M1 验收测试 (需要配置 LLM API Key)
 python tests/test_m1_acceptance.py
+
+# 运行 M2 验收测试 (需要配置 LLM API Key)
+python tests/test_m2_acceptance.py
 ```
 
 ## 验收标准
@@ -106,10 +124,13 @@ python tests/test_m1_acceptance.py
 ### M1 验收标准
 在 10 条单表查询测试用例中,exact match（精确匹配）≥ 70%
 
-### 预期输出示例 (M1)
+### M2 验收标准
+所有查询能正确返回结果表格。
+
+### 预期输出示例 (M2)
 ```
 ==================================================
-Starting NL2SQL Graph (M1 - Prompt Engineering)
+Starting NL2SQL Graph (M2 - Function Call DB)
 ==================================================
 
 === Parse Intent Node ===
@@ -124,22 +145,29 @@ Intent: {
 === Generate SQL Node ===
 Question: 查询所有用户的订单数量
 Calling LLM: deepseek
-Raw Response: {"sql": "SELECT COUNT(*) FROM orders;", "explanation": "...", "confidence": 0.95}
-
 Generated SQL: SELECT COUNT(*) FROM orders;
-Explanation: 统计 orders 表中的订单数量
-Confidence: 0.95
+
+=== Execute SQL Node ===
+SQL: SELECT COUNT(*) FROM orders;
+Success: True
+Row Count: 1
+  (20,)
 
 === Echo Node ===
 Session ID: 550e8400-e29b-41d4-a716-446655440000
 Question: 查询所有用户的订单数量
-Intent: {...}
 Candidate SQL: SELECT COUNT(*) FROM orders;
+Execution OK: True
+Columns: ['COUNT(*)']
+Row Count: 1
+  (20,)
 Timestamp: 2024-01-15T10:30:00.123456
 
-Final State Keys: ['question', 'session_id', 'timestamp', 'intent', 'candidate_sql']
+Final State Keys: ['question', 'session_id', 'timestamp', 'intent', 'candidate_sql', 'execution']
 Intent Parsed: ✓
 SQL Generated: ✓
+SQL Executed: ✓
+Result Rows: 1
 ```
 
 ## 核心代码说明
@@ -152,11 +180,13 @@ class NL2SQLState(TypedDict):
     session_id: Optional[str]  # 会话ID
     intent: Optional[Dict]     # 意图对象
     candidate_sql: Optional[str] # M1: 生成的 SQL 语句
+    execution: Optional[Dict]    # M2: SQL 执行结果
 ```
 
 ### 图节点 (`graphs/base_graph.py`)
 - **parse_intent_node**: 解析用户意图,提取基础信息
 - **generate_sql_node** (M1): 使用 LLM 和提示词工程生成 SQL
+- **execute_sql_node** (M2): 执行 SQL 并返回查询结果
 - **echo_node**: 回显当前状态,用于验证
 
 ### SQL 生成节点 (`graphs/nodes/generate_sql.py`)
@@ -165,6 +195,19 @@ class NL2SQLState(TypedDict):
 - 解析 JSON 格式的响应
 - 支持多种 LLM 提供商 (DeepSeek, Qwen, OpenAI)
 
+### SQL 执行节点 (`graphs/nodes/execute_sql.py`)
+- 从 state 中获取 candidate_sql
+- 调用 `tools/db.query()` 执行 SQL
+- 将执行结果写入 state['execution']
+- 处理空 SQL 和执行错误
+
+### 数据库工具 (`tools/db.py`)
+- `query()`: 执行 SELECT 查询,返回结构化结果
+- `get_table_names()`: 获取所有表名
+- `get_table_schema()`: 获取表结构信息
+- `_ensure_db_exists()`: 首次运行时自动创建数据库
+- 安全防护: 只允许 SELECT + 行数限制 + 错误处理
+
 ### 配置系统 (`configs/config.py`)
 - 支持从 `.env` 和 `dev.yaml` 读取配置
 - 支持点号访问嵌套配置 (如 `config.get('llm.model')`)
@@ -172,14 +215,16 @@ class NL2SQLState(TypedDict):
 - 支持多种 LLM 提供商配置
 
 ### 提示词模板 (`prompts/nl2sql.txt`)
-- Few-shot 学习示例 (6 个示例)
+- 数据库 Schema 信息（5 张表的完整列定义）
+- Few-shot 学习示例 (8 个示例)
 - 明确的 JSON 输出格式要求
-- 覆盖常见 SQL 查询模式 (SELECT, WHERE, GROUP BY, ORDER BY, LIMIT)
+- 覆盖常见 SQL 查询模式 (SELECT, WHERE, GROUP BY, ORDER BY, LIMIT, JOIN)
+- 约束 LLM 只使用已知的表名和列名
 
 ## 下一步
-- **M1 (01-prompt-nl2sql)**: 使用提示词工程让 LLM 生成 SQL
-- **M2 (02-func-call-db)**: 通过 Function Call 执行数据库操作
 - **M3 (03-schema-ingestion)**: 引入数据库 Schema 感知
+- **M4 (04-sql-guardrail)**: SQL 校验与自我修复
+- **M5 (05-exec-sandbox)**: 执行安全与沙箱
 
 ## 实践任务
 
@@ -205,9 +250,16 @@ A: 检查工作目录是否在项目根目录,或使用绝对路径。
 **Q: M0 需要 OpenAI API Key 吗?**
 A: 不需要。M0 只验证基础框架,不调用 LLM。M1 开始需要。
 
+**Q: M2 需要手动创建数据库吗?**
+A: 不需要。首次运行时 `tools/db.py` 会自动创建 `data/chinook.db` 并填充示例数据。
+
+**Q: 非 SELECT 语句会被执行吗?**
+A: 不会。`query()` 函数会检查 SQL 是否以 SELECT 开头,非 SELECT 语句直接返回错误。
+
 ## 技术栈
 - **LangGraph**: 状态图编排框架
 - **LangChain**: LLM 应用开发框架
+- **SQLite**: 轻量级嵌入式数据库
 - **Python-dotenv**: 环境变量管理
 - **PyYAML**: YAML 配置解析
 

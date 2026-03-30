@@ -31,3 +31,6 @@ class NL2SQLState(TypedDict):
 
     # SQL generation (M1)
     candidate_sql: Optional[str]
+
+    # SQL execution (M2)
+    execution: Optional[Dict[str, Any]]

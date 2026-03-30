@@ -1,6 +1,8 @@
 """
 Base LangGraph for NL2SQL system.
 M0: Minimal runnable implementation with input/output nodes.
+M1: Extended with generate_sql node.
+M2: Extended with execute_sql node.
 """
 import sys
 import os
@@ -24,10 +26,11 @@ if sys.platform == 'win32':
 
 try:
     from graphs.state import NL2SQLState
-    from graphs.nodes import generate_sql_node
+    from graphs.nodes import generate_sql_node, execute_sql_node
 except ImportError:
     from state import NL2SQLState
     from nodes.generate_sql import generate_sql_node
+    from nodes.execute_sql import execute_sql_node
 
 
 def parse_intent_node(state: NL2SQLState) -> NL2SQLState:
@@ -61,6 +64,7 @@ def echo_node(state: NL2SQLState) -> NL2SQLState:
     Echo node - prints current state for verification.
     M0: Simple output verification.
     M1: Also displays generated SQL.
+    M2: Also displays execution results.
     """
     print(f"\n=== Echo Node ===")
     print(f"Session ID: {state.get('session_id')}")
@@ -70,6 +74,20 @@ def echo_node(state: NL2SQLState) -> NL2SQLState:
     candidate_sql = state.get('candidate_sql')
     if candidate_sql:
         print(f"Candidate SQL: {candidate_sql}")
+
+    execution = state.get('execution')
+    if execution:
+        print(f"Execution OK: {execution.get('ok')}")
+        if execution.get('ok'):
+            print(f"Columns: {execution.get('columns')}")
+            print(f"Row Count: {execution.get('row_count')}")
+            rows = execution.get('rows', [])
+            for row in rows[:5]:
+                print(f"  {row}")
+            if len(rows) > 5:
+                print(f"  ... ({len(rows) - 5} more rows)")
+        else:
+            print(f"Execution Error: {execution.get('error')}")
 
     print(f"Timestamp: {state.get('timestamp')}")
     print(f"\n{'='*50}\n")
@@ -82,6 +100,7 @@ def build_graph() -> StateGraph:
     Build the base NL2SQL graph.
     M0: Minimal graph with parse_intent -> echo
     M1: Extended graph with parse_intent -> generate_sql -> echo
+    M2: Extended graph with parse_intent -> generate_sql -> execute_sql -> echo
     """
     # Create graph
     workflow = StateGraph(NL2SQLState)
@@ -89,12 +108,14 @@ def build_graph() -> StateGraph:
     # Add nodes
     workflow.add_node("parse_intent", parse_intent_node)
     workflow.add_node("generate_sql", generate_sql_node)
+    workflow.add_node("execute_sql", execute_sql_node)
     workflow.add_node("echo", echo_node)
 
     # Define edges
     workflow.set_entry_point("parse_intent")
     workflow.add_edge("parse_intent", "generate_sql")
-    workflow.add_edge("generate_sql", "echo")
+    workflow.add_edge("generate_sql", "execute_sql")
+    workflow.add_edge("execute_sql", "echo")
     workflow.add_edge("echo", END)
 
     # Compile graph
@@ -126,12 +147,13 @@ def run_query(question: str, session_id: str = None) -> NL2SQLState:
         "session_id": session_id,
         "timestamp": None,
         "intent": None,
-        "candidate_sql": None
+        "candidate_sql": None,
+        "execution": None
     }
 
     # Run graph
     print(f"\n{'='*50}")
-    print(f"Starting NL2SQL Graph (M1 - Prompt Engineering)")
+    print(f"Starting NL2SQL Graph (M2 - Function Call DB)")
     print(f"{'='*50}")
 
     result = graph.invoke(initial_state)
@@ -141,8 +163,8 @@ def run_query(question: str, session_id: str = None) -> NL2SQLState:
 
 if __name__ == "__main__":
     """
-    M0 Acceptance Test:
-    Input a question and verify that intent object is correctly printed.
+    M2 Acceptance Test:
+    Input a question, generate SQL, execute it, and verify results.
     """
     # Test cases
     test_questions = [
@@ -152,7 +174,7 @@ if __name__ == "__main__":
     ]
 
     print("\n" + "="*70)
-    print("M0 - NL2SQL Base Graph Test")
+    print("M2 - NL2SQL Base Graph Test")
     print("="*70)
 
     for i, question in enumerate(test_questions, 1):
@@ -160,7 +182,12 @@ if __name__ == "__main__":
         result = run_query(question)
         print(f"\nFinal State Keys: {list(result.keys())}")
         print(f"Intent Parsed: {'✓' if result.get('intent') else '✗'}")
+        print(f"SQL Generated: {'✓' if result.get('candidate_sql') else '✗'}")
+        exec_result = result.get('execution', {})
+        print(f"SQL Executed: {'✓' if exec_result.get('ok') else '✗'}")
+        if exec_result.get('ok'):
+            print(f"Result Rows: {exec_result.get('row_count', 0)}")
 
     print("\n" + "="*70)
-    print("M0 Test Complete!")
+    print("M2 Test Complete!")
     print("="*70)
