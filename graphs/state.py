@@ -28,3 +28,6 @@ class NL2SQLState(TypedDict):
 
     # Intent parsing (M0 baseline)
     intent: Optional[Dict[str, Any]]
+
+    # SQL generation (M1)
+    candidate_sql: Optional[str]

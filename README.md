@@ -1,26 +1,42 @@
-# M0: 项目脚手架与基线
+# M0-M1: 项目脚手架与提示词工程
 
 ## 模块目标
-构建最小可运行 LangGraph 程序,具备基础输入输出与配置读取能力。
+- **M0**: 构建最小可运行 LangGraph 程序,具备基础输入输出与配置读取能力
+- **M1**: 使用提示词工程让 LLM 将自然语言转换为 SQL 语句
 
 ## 关键功能点
 - ✅ 构建基础 State 结构
 - ✅ 搭建 `base_graph.py`(含输入与回显节点)
 - ✅ 统一读取 `.env` 与 `configs/dev.yaml`
-- ✅ 基础图结构: `parse_intent → echo → END`
+- ✅ M0 基础图结构: `parse_intent → echo → END`
+- ✅ M1 扩展图结构: `parse_intent → generate_sql → echo → END`
+- ✅ 设计 NL2SQL 提示词模板 (Few-shot 学习)
+- ✅ 实现 SQL 生成节点
 
 ## 项目结构
 ```
 rookie-nl2sql/
 ├── graphs/
-│   ├── state.py           # State 定义
-│   └── base_graph.py      # 基础图实现
+│   ├── state.py              # State 定义
+│   ├── base_graph.py         # 基础图实现
+│   └── nodes/
+│       ├── __init__.py
+│       └── generate_sql.py   # M1: SQL 生成节点
+├── prompts/
+│   └── nl2sql.txt           # M1: NL2SQL 提示词模板
 ├── configs/
-│   ├── config.py          # 配置加载器
-│   └── dev.yaml           # 开发环境配置
-├── .env.example           # 环境变量模板
-├── requirements.txt       # 依赖清单
-└── README.md             # 项目说明
+│   ├── config.py             # 配置加载器
+│   └── dev.yaml              # 开发环境配置
+├── tests/
+│   ├── test_m0_acceptance.py # M0 验收测试
+│   └── test_m1_acceptance.py # M1 验收测试
+├── docs/
+│   └── modules/
+│       ├── m0/               # M0 模块文档
+│       └── m1/               # M1 模块文档
+├── .env.example              # 环境变量模板
+├── requirements.txt          # 依赖清单
+└── README.md                # 项目说明
 ```
 
 ## 快速开始
@@ -72,17 +88,28 @@ DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 # 测试配置加载
 python configs/config.py
 
-# 运行基础图测试
+# 运行 M0 基础图测试
 python graphs/base_graph.py
+
+# 运行 M0 验收测试
+python tests/test_m0_acceptance.py
+
+# 运行 M1 验收测试 (需要配置 LLM API Key)
+python tests/test_m1_acceptance.py
 ```
 
 ## 验收标准
+
+### M0 验收标准
 输入一句话,控制台能正确打印意图对象。
 
-### 预期输出示例
+### M1 验收标准
+在 10 条单表查询测试用例中,exact match（精确匹配）≥ 70%
+
+### 预期输出示例 (M1)
 ```
 ==================================================
-Starting NL2SQL Graph (M0 - Scaffold)
+Starting NL2SQL Graph (M1 - Prompt Engineering)
 ==================================================
 
 === Parse Intent Node ===
@@ -94,19 +121,25 @@ Intent: {
   "parsed_at": "2024-01-15T10:30:00"
 }
 
+=== Generate SQL Node ===
+Question: 查询所有用户的订单数量
+Calling LLM: deepseek
+Raw Response: {"sql": "SELECT COUNT(*) FROM orders;", "explanation": "...", "confidence": 0.95}
+
+Generated SQL: SELECT COUNT(*) FROM orders;
+Explanation: 统计 orders 表中的订单数量
+Confidence: 0.95
+
 === Echo Node ===
 Session ID: 550e8400-e29b-41d4-a716-446655440000
 Question: 查询所有用户的订单数量
-Intent: {
-  "type": "query",
-  "question_length": 13,
-  "has_keywords": true,
-  "parsed_at": "2024-01-15T10:30:00"
-}
+Intent: {...}
+Candidate SQL: SELECT COUNT(*) FROM orders;
 Timestamp: 2024-01-15T10:30:00.123456
 
-Final State Keys: ['question', 'session_id', 'timestamp', 'intent']
+Final State Keys: ['question', 'session_id', 'timestamp', 'intent', 'candidate_sql']
 Intent Parsed: ✓
+SQL Generated: ✓
 ```
 
 ## 核心代码说明
@@ -118,16 +151,30 @@ class NL2SQLState(TypedDict):
     timestamp: Optional[str]   # 时间戳
     session_id: Optional[str]  # 会话ID
     intent: Optional[Dict]     # 意图对象
+    candidate_sql: Optional[str] # M1: 生成的 SQL 语句
 ```
 
 ### 图节点 (`graphs/base_graph.py`)
 - **parse_intent_node**: 解析用户意图,提取基础信息
+- **generate_sql_node** (M1): 使用 LLM 和提示词工程生成 SQL
 - **echo_node**: 回显当前状态,用于验证
+
+### SQL 生成节点 (`graphs/nodes/generate_sql.py`)
+- 加载提示词模板 (`prompts/nl2sql.txt`)
+- 使用 Few-shot 学习引导 LLM
+- 解析 JSON 格式的响应
+- 支持多种 LLM 提供商 (DeepSeek, Qwen, OpenAI)
 
 ### 配置系统 (`configs/config.py`)
 - 支持从 `.env` 和 `dev.yaml` 读取配置
 - 支持点号访问嵌套配置 (如 `config.get('llm.model')`)
 - 环境变量优先级高于 YAML 配置
+- 支持多种 LLM 提供商配置
+
+### 提示词模板 (`prompts/nl2sql.txt`)
+- Few-shot 学习示例 (6 个示例)
+- 明确的 JSON 输出格式要求
+- 覆盖常见 SQL 查询模式 (SELECT, WHERE, GROUP BY, ORDER BY, LIMIT)
 
 ## 下一步
 - **M1 (01-prompt-nl2sql)**: 使用提示词工程让 LLM 生成 SQL

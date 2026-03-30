@@ -1,0 +1,195 @@
+"""
+SQL generation node using LLM with prompt engineering.
+M1: Generate SQL from natural language using few-shot prompting.
+"""
+import sys
+from pathlib import Path
+
+# Add project root to Python path
+project_root = Path(__file__).parent.parent.parent
+if str(project_root) not in sys.path:
+    sys.path.insert(0, str(project_root))
+
+import json
+import re
+from typing import Dict, Any
+
+try:
+    from graphs.state import NL2SQLState
+except ImportError:
+    from state import NL2SQLState
+
+from configs.config import config
+
+
+def load_prompt(template_name: str) -> str:
+    """
+    Load prompt template from prompts directory.
+
+    Args:
+        template_name: Name of the template file (e.g., "nl2sql.txt")
+
+    Returns:
+        Prompt template as string
+    """
+    prompt_path = Path(__file__).parent.parent.parent / "prompts" / template_name
+
+    if not prompt_path.exists():
+        raise FileNotFoundError(f"Prompt template not found: {prompt_path}")
+
+    with open(prompt_path, "r", encoding="utf-8") as f:
+        return f.read()
+
+
+def get_llm_from_config():
+    """
+    Get LLM instance based on configuration.
+
+    Returns:
+        LangChain LLM instance
+    """
+    from langchain_openai import ChatOpenAI
+
+    llm_config = config.get_llm_config()
+
+    llm = ChatOpenAI(
+        model=llm_config["model"],
+        temperature=llm_config["temperature"],
+        max_tokens=llm_config["max_tokens"],
+        timeout=llm_config["timeout"],
+        api_key=llm_config["api_key"],
+        base_url=llm_config["base_url"],
+    )
+
+    return llm
+
+
+def extract_json_from_response(response_text: str) -> Dict[str, Any]:
+    """
+    Extract JSON from LLM response.
+
+    Args:
+        response_text: Raw response from LLM
+
+    Returns:
+        Parsed JSON dictionary
+
+    Raises:
+        ValueError: If no valid JSON found
+    """
+    # Try to find JSON in markdown code blocks
+    json_pattern = r'```(?:json)?\s*(\{.*?\})\s*```'
+    matches = re.findall(json_pattern, response_text, re.DOTALL)
+
+    if matches:
+        return json.loads(matches[0])
+
+    # Try to parse the entire response as JSON
+    try:
+        return json.loads(response_text.strip())
+    except json.JSONDecodeError:
+        # Try to find first { and last }
+        start_idx = response_text.find('{')
+        end_idx = response_text.rfind('}')
+
+        if start_idx != -1 and end_idx != -1:
+            return json.loads(response_text[start_idx:end_idx + 1])
+
+    raise ValueError(f"Could not extract valid JSON from response: {response_text[:200]}")
+
+
+def generate_sql_node(state: NL2SQLState) -> NL2SQLState:
+    """
+    Generate SQL from natural language question using LLM.
+
+    M1: Uses prompt engineering with few-shot examples to generate SQL.
+
+    Args:
+        state: Current state containing the question
+
+    Returns:
+        Updated state with candidate_sql field
+    """
+    question = state.get("question", "")
+
+    # Load prompt template
+    prompt_template = load_prompt("nl2sql.txt")
+
+    # Format prompt with question
+    prompt = prompt_template.format(question=question)
+
+    # Get LLM instance
+    llm = get_llm_from_config()
+
+    # Invoke LLM
+    print(f"\n=== Generate SQL Node ===")
+    print(f"Question: {question}")
+    print(f"Calling LLM: {config.get('llm_provider')}")
+
+    try:
+        response = llm.invoke(prompt)
+        response_text = response.content
+
+        print(f"Raw Response: {response_text[:200]}...")
+
+        # Parse JSON response
+        result = extract_json_from_response(response_text)
+
+        sql = result.get("sql", "")
+        explanation = result.get("explanation", "")
+        confidence = result.get("confidence", 0.0)
+
+        print(f"\nGenerated SQL: {sql}")
+        print(f"Explanation: {explanation}")
+        print(f"Confidence: {confidence}")
+
+        return {
+            **state,
+            "candidate_sql": sql
+        }
+
+    except Exception as e:
+        print(f"\nError generating SQL: {str(e)}")
+        print("Returning empty SQL")
+
+        return {
+            **state,
+            "candidate_sql": ""
+        }
+
+
+if __name__ == "__main__":
+    """
+    Test generate_sql_node independently.
+    """
+    import sys
+    from datetime import datetime
+
+    test_questions = [
+        "查询所有用户的订单数量",
+        "查询销售额最高的前 10 个客户",
+        "统计每个月的订单总数"
+    ]
+
+    print("="*70)
+    print("M1 - SQL Generation Node Test")
+    print("="*70)
+
+    for i, question in enumerate(test_questions, 1):
+        print(f"\n### Test Case {i} ###")
+
+        state: NL2SQLState = {
+            "question": question,
+            "session_id": f"test-{i}",
+            "timestamp": datetime.now().isoformat(),
+            "intent": None,
+            "candidate_sql": None
+        }
+
+        result = generate_sql_node(state)
+
+        print(f"\nFinal SQL: {result.get('candidate_sql', 'N/A')}")
+
+    print("\n" + "="*70)
+    print("Test Complete!")
+    print("="*70)
