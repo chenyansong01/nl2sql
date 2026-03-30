@@ -18,57 +18,7 @@
 
 ## 可用数据库表结构
 
-### users 表
-| 列名 | 类型 | 说明 |
-|------|------|------|
-| user_id | INTEGER | 用户ID (主键) |
-| name | TEXT | 用户名 |
-| email | TEXT | 邮箱 |
-| age | INTEGER | 年龄 |
-| status | TEXT | 状态 (active/inactive) |
-| created_at | TEXT | 注册时间 |
-
-### customers 表
-| 列名 | 类型 | 说明 |
-|------|------|------|
-| customer_id | INTEGER | 客户ID (主键) |
-| name | TEXT | 客户姓名 |
-| email | TEXT | 邮箱 |
-| country | TEXT | 国家 |
-| city | TEXT | 城市 |
-| age | INTEGER | 年龄 |
-| status | TEXT | 状态 (active/inactive) |
-| total_spent | REAL | 消费总额 |
-
-### orders 表
-| 列名 | 类型 | 说明 |
-|------|------|------|
-| order_id | INTEGER | 订单ID (主键) |
-| customer_id | INTEGER | 客户ID (外键) |
-| product_name | TEXT | 产品名称 |
-| quantity | INTEGER | 数量 |
-| price | REAL | 单价 |
-| order_date | TEXT | 下单日期 |
-| status | TEXT | 订单状态 (completed/cancelled) |
-
-### products 表
-| 列名 | 类型 | 说明 |
-|------|------|------|
-| product_id | INTEGER | 产品ID (主键) |
-| product_name | TEXT | 产品名称 |
-| category | TEXT | 产品分类 |
-| price | REAL | 价格 |
-| stock | INTEGER | 库存数量 |
-
-### employees 表
-| 列名 | 类型 | 说明 |
-|------|------|------|
-| employee_id | INTEGER | 员工ID (主键) |
-| name | TEXT | 员工姓名 |
-| department | TEXT | 部门 |
-| salary | REAL | 薪资 |
-| age | INTEGER | 年龄 |
-| hire_date | TEXT | 入职日期 |
+{schema}
 
 ## 示例
 
@@ -156,4 +106,4 @@
 
 {question}
 
-请根据上述表结构和示例，为当前问题生成对应的 SQL 语句。只使用上面列出的表和列名，不要使用不存在的表或列。
+请严格根据上面列出的表结构和列名生成 SQL。只使用上面列出的表和列名，不要使用不存在的表或列。

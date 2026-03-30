@@ -254,6 +254,35 @@ def get_table_schema(table_name: str) -> Optional[Dict[str, Any]]:
     return {"table_name": table_name, "columns": col_info}
 
 
+def get_full_schema() -> str:
+    """
+    Extract full database schema as a formatted string for LLM prompt injection.
+
+    Returns:
+        Formatted schema string with all tables and columns
+    """
+    db_path = _get_db_path()
+    _ensure_db_exists(db_path)
+
+    tables = get_table_names()
+    tables = [t for t in tables if not t.startswith("sqlite_")]
+
+    lines = []
+    for table in tables:
+        schema = get_table_schema(table)
+        if schema is None:
+            continue
+        lines.append(f"### {table} 表")
+        lines.append("| 列名 | 类型 | 说明 |")
+        lines.append("|------|------|------|")
+        for col in schema["columns"]:
+            pk = " (主键)" if col["primary_key"] else ""
+            lines.append(f"| {col['name']} | {col['type']}{pk} | |")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
 if __name__ == "__main__":
     print("=== Database Tools Test ===\n")
 

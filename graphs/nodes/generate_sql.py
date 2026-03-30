@@ -103,20 +103,22 @@ def generate_sql_node(state: NL2SQLState) -> NL2SQLState:
     Generate SQL from natural language question using LLM.
 
     M1: Uses prompt engineering with few-shot examples to generate SQL.
+    M3: Dynamically injects database schema from state into the prompt.
 
     Args:
-        state: Current state containing the question
+        state: Current state containing the question and schema
 
     Returns:
         Updated state with candidate_sql field
     """
     question = state.get("question", "")
+    schema = state.get("schema", "")
 
     # Load prompt template
     prompt_template = load_prompt("nl2sql.txt")
 
-    # Format prompt with question
-    prompt = prompt_template.format(question=question)
+    # Format prompt with schema and question
+    prompt = prompt_template.format(schema=schema, question=question)
 
     # Get LLM instance
     llm = get_llm_from_config()

@@ -3,6 +3,7 @@ Base LangGraph for NL2SQL system.
 M0: Minimal runnable implementation with input/output nodes.
 M1: Extended with generate_sql node.
 M2: Extended with execute_sql node.
+M3: Extended with schema_loader node.
 """
 import sys
 import os
@@ -26,11 +27,12 @@ if sys.platform == 'win32':
 
 try:
     from graphs.state import NL2SQLState
-    from graphs.nodes import generate_sql_node, execute_sql_node
+    from graphs.nodes import generate_sql_node, execute_sql_node, schema_loader_node
 except ImportError:
     from state import NL2SQLState
     from nodes.generate_sql import generate_sql_node
     from nodes.execute_sql import execute_sql_node
+    from nodes.schema_loader import schema_loader_node
 
 
 def parse_intent_node(state: NL2SQLState) -> NL2SQLState:
@@ -40,7 +42,6 @@ def parse_intent_node(state: NL2SQLState) -> NL2SQLState:
     """
     question = state.get("question", "")
 
-    # Simple intent parsing - will be enhanced in future modules
     intent = {
         "type": "query",
         "question_length": len(question),
@@ -65,11 +66,16 @@ def echo_node(state: NL2SQLState) -> NL2SQLState:
     M0: Simple output verification.
     M1: Also displays generated SQL.
     M2: Also displays execution results.
+    M3: Also displays schema info.
     """
     print(f"\n=== Echo Node ===")
     print(f"Session ID: {state.get('session_id')}")
     print(f"Question: {state.get('question')}")
     print(f"Intent: {json.dumps(state.get('intent', {}), indent=2, ensure_ascii=False)}")
+
+    schema = state.get('schema')
+    if schema:
+        print(f"Schema: {len(schema)} chars loaded")
 
     candidate_sql = state.get('candidate_sql')
     if candidate_sql:
@@ -98,27 +104,26 @@ def echo_node(state: NL2SQLState) -> NL2SQLState:
 def build_graph() -> StateGraph:
     """
     Build the base NL2SQL graph.
-    M0: Minimal graph with parse_intent -> echo
-    M1: Extended graph with parse_intent -> generate_sql -> echo
-    M2: Extended graph with parse_intent -> generate_sql -> execute_sql -> echo
+    M0: parse_intent -> echo
+    M1: parse_intent -> generate_sql -> echo
+    M2: parse_intent -> generate_sql -> execute_sql -> echo
+    M3: parse_intent -> schema_loader -> generate_sql -> execute_sql -> echo
     """
-    # Create graph
     workflow = StateGraph(NL2SQLState)
 
-    # Add nodes
     workflow.add_node("parse_intent", parse_intent_node)
+    workflow.add_node("schema_loader", schema_loader_node)
     workflow.add_node("generate_sql", generate_sql_node)
     workflow.add_node("execute_sql", execute_sql_node)
     workflow.add_node("echo", echo_node)
 
-    # Define edges
     workflow.set_entry_point("parse_intent")
-    workflow.add_edge("parse_intent", "generate_sql")
+    workflow.add_edge("parse_intent", "schema_loader")
+    workflow.add_edge("schema_loader", "generate_sql")
     workflow.add_edge("generate_sql", "execute_sql")
     workflow.add_edge("execute_sql", "echo")
     workflow.add_edge("echo", END)
 
-    # Compile graph
     graph = workflow.compile()
 
     return graph
@@ -138,22 +143,20 @@ def run_query(question: str, session_id: str = None) -> NL2SQLState:
     if session_id is None:
         session_id = str(uuid.uuid4())
 
-    # Build graph
     graph = build_graph()
 
-    # Initialize state
     initial_state: NL2SQLState = {
         "question": question,
         "session_id": session_id,
         "timestamp": None,
         "intent": None,
         "candidate_sql": None,
-        "execution": None
+        "execution": None,
+        "schema": None
     }
 
-    # Run graph
     print(f"\n{'='*50}")
-    print(f"Starting NL2SQL Graph (M2 - Function Call DB)")
+    print(f"Starting NL2SQL Graph (M3 - Schema Ingestion)")
     print(f"{'='*50}")
 
     result = graph.invoke(initial_state)
@@ -162,11 +165,6 @@ def run_query(question: str, session_id: str = None) -> NL2SQLState:
 
 
 if __name__ == "__main__":
-    """
-    M2 Acceptance Test:
-    Input a question, generate SQL, execute it, and verify results.
-    """
-    # Test cases
     test_questions = [
         "查询所有用户的订单数量",
         "What are the top 10 customers by revenue?",
@@ -174,7 +172,7 @@ if __name__ == "__main__":
     ]
 
     print("\n" + "="*70)
-    print("M2 - NL2SQL Base Graph Test")
+    print("M3 - NL2SQL Base Graph Test")
     print("="*70)
 
     for i, question in enumerate(test_questions, 1):
@@ -182,6 +180,7 @@ if __name__ == "__main__":
         result = run_query(question)
         print(f"\nFinal State Keys: {list(result.keys())}")
         print(f"Intent Parsed: {'✓' if result.get('intent') else '✗'}")
+        print(f"Schema Loaded: {'✓' if result.get('schema') else '✗'}")
         print(f"SQL Generated: {'✓' if result.get('candidate_sql') else '✗'}")
         exec_result = result.get('execution', {})
         print(f"SQL Executed: {'✓' if exec_result.get('ok') else '✗'}")
@@ -189,5 +188,5 @@ if __name__ == "__main__":
             print(f"Result Rows: {exec_result.get('row_count', 0)}")
 
     print("\n" + "="*70)
-    print("M2 Test Complete!")
+    print("M3 Test Complete!")
     print("="*70)

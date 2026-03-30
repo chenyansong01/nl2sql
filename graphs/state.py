@@ -34,3 +34,6 @@ class NL2SQLState(TypedDict):
 
     # SQL execution (M2)
     execution: Optional[Dict[str, Any]]
+
+    # Schema ingestion (M3)
+    schema: Optional[str]
