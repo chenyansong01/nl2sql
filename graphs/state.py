@@ -32,8 +32,14 @@ class NL2SQLState(TypedDict):
     # SQL generation (M1)
     candidate_sql: Optional[str]
 
+    # SQL validation (M4)
+    validation: Optional[Dict[str, Any]]
+
     # SQL execution (M2)
     execution: Optional[Dict[str, Any]]
 
     # Schema ingestion (M3)
     schema: Optional[str]
+
+    # Retry counter for self-repair loop (M4)
+    retry_count: Optional[int]

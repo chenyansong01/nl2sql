@@ -4,6 +4,7 @@ M0: Minimal runnable implementation with input/output nodes.
 M1: Extended with generate_sql node.
 M2: Extended with execute_sql node.
 M3: Extended with schema_loader node.
+M4: Extended with validate_sql and critique_sql nodes (self-repair loop).
 """
 import sys
 import os
@@ -27,12 +28,17 @@ if sys.platform == 'win32':
 
 try:
     from graphs.state import NL2SQLState
-    from graphs.nodes import generate_sql_node, execute_sql_node, schema_loader_node
+    from graphs.nodes import (
+        generate_sql_node, execute_sql_node, schema_loader_node,
+        validate_sql_node, critique_sql_node, should_retry,
+    )
 except ImportError:
     from state import NL2SQLState
     from nodes.generate_sql import generate_sql_node
     from nodes.execute_sql import execute_sql_node
     from nodes.schema_loader import schema_loader_node
+    from nodes.validate_sql import validate_sql_node, should_retry
+    from nodes.critique_sql import critique_sql_node
 
 
 def parse_intent_node(state: NL2SQLState) -> NL2SQLState:
@@ -67,6 +73,7 @@ def echo_node(state: NL2SQLState) -> NL2SQLState:
     M1: Also displays generated SQL.
     M2: Also displays execution results.
     M3: Also displays schema info.
+    M4: Also displays validation results and retry count.
     """
     print(f"\n=== Echo Node ===")
     print(f"Session ID: {state.get('session_id')}")
@@ -80,6 +87,14 @@ def echo_node(state: NL2SQLState) -> NL2SQLState:
     candidate_sql = state.get('candidate_sql')
     if candidate_sql:
         print(f"Candidate SQL: {candidate_sql}")
+
+    validation = state.get('validation')
+    if validation:
+        print(f"Validation OK: {validation.get('ok')}")
+        if not validation.get('ok'):
+            for err in validation.get('errors', []):
+                print(f"  Error: {err}")
+        print(f"Retry Count: {state.get('retry_count', 0)}")
 
     execution = state.get('execution')
     if execution:
@@ -108,19 +123,29 @@ def build_graph() -> StateGraph:
     M1: parse_intent -> generate_sql -> echo
     M2: parse_intent -> generate_sql -> execute_sql -> echo
     M3: parse_intent -> schema_loader -> generate_sql -> execute_sql -> echo
+    M4: parse_intent -> schema_loader -> generate_sql -> validate_sql
+        -> [pass] execute_sql -> echo -> END
+        -> [fail] critique_sql -> validate_sql (loop, max 3 retries)
     """
     workflow = StateGraph(NL2SQLState)
 
     workflow.add_node("parse_intent", parse_intent_node)
     workflow.add_node("schema_loader", schema_loader_node)
     workflow.add_node("generate_sql", generate_sql_node)
+    workflow.add_node("validate_sql", validate_sql_node)
+    workflow.add_node("critique_sql", critique_sql_node)
     workflow.add_node("execute_sql", execute_sql_node)
     workflow.add_node("echo", echo_node)
 
     workflow.set_entry_point("parse_intent")
     workflow.add_edge("parse_intent", "schema_loader")
     workflow.add_edge("schema_loader", "generate_sql")
-    workflow.add_edge("generate_sql", "execute_sql")
+    workflow.add_edge("generate_sql", "validate_sql")
+    workflow.add_conditional_edges("validate_sql", should_retry, {
+        "execute_sql": "execute_sql",
+        "critique_sql": "critique_sql",
+    })
+    workflow.add_edge("critique_sql", "validate_sql")
     workflow.add_edge("execute_sql", "echo")
     workflow.add_edge("echo", END)
 
@@ -152,11 +177,13 @@ def run_query(question: str, session_id: str = None) -> NL2SQLState:
         "intent": None,
         "candidate_sql": None,
         "execution": None,
-        "schema": None
+        "schema": None,
+        "validation": None,
+        "retry_count": 0,
     }
 
     print(f"\n{'='*50}")
-    print(f"Starting NL2SQL Graph (M3 - Schema Ingestion)")
+    print(f"Starting NL2SQL Graph (M4 - SQL Guardrail)")
     print(f"{'='*50}")
 
     result = graph.invoke(initial_state)
@@ -172,7 +199,7 @@ if __name__ == "__main__":
     ]
 
     print("\n" + "="*70)
-    print("M3 - NL2SQL Base Graph Test")
+    print("M4 - NL2SQL Base Graph Test")
     print("="*70)
 
     for i, question in enumerate(test_questions, 1):
@@ -182,11 +209,14 @@ if __name__ == "__main__":
         print(f"Intent Parsed: {'✓' if result.get('intent') else '✗'}")
         print(f"Schema Loaded: {'✓' if result.get('schema') else '✗'}")
         print(f"SQL Generated: {'✓' if result.get('candidate_sql') else '✗'}")
+        validation = result.get('validation', {})
+        print(f"SQL Validated: {'✓' if validation.get('ok') else '✗'}")
+        print(f"Retry Count: {result.get('retry_count', 0)}")
         exec_result = result.get('execution', {})
         print(f"SQL Executed: {'✓' if exec_result.get('ok') else '✗'}")
         if exec_result.get('ok'):
             print(f"Result Rows: {exec_result.get('row_count', 0)}")
 
     print("\n" + "="*70)
-    print("M3 Test Complete!")
+    print("M4 Test Complete!")
     print("="*70)
