@@ -1,10 +1,12 @@
-# M0-M3: 项目脚手架、提示词工程、数据库操作与 Schema 感知
+# M0-M5: 项目脚手架、提示词工程、数据库操作、Schema 感知、SQL 校验与执行安全
 
 ## 模块目标
 - **M0**: 构建最小可运行 LangGraph 程序,具备基础输入输出与配置读取能力
 - **M1**: 使用提示词工程让 LLM 将自然语言转换为 SQL 语句
 - **M2**: 通过 Function Call 执行数据库操作,返回查询结果
 - **M3**: 动态抽取数据库 Schema,让模型只使用真实存在的表与列
+- **M4**: SQL 校验与自我修复,使用 sqlglot 语法校验 + LLM Critique 自修复循环
+- **M5**: 执行安全与沙箱,多层安全防护 + 只读连接 + 执行日志
 
 ## 关键功能点
 - ✅ 构建基础 State 结构
@@ -14,33 +16,44 @@
 - ✅ M1 扩展图结构: `parse_intent → generate_sql → echo → END`
 - ✅ M2 扩展图结构: `parse_intent → generate_sql → execute_sql → echo → END`
 - ✅ M3 扩展图结构: `parse_intent → schema_loader → generate_sql → execute_sql → echo → END`
+- ✅ M4 扩展图结构: `parse_intent → schema_loader → generate_sql → validate_sql → [critique → validate] → execute_sql → echo → END`
+- ✅ M5 扩展图结构: 同 M4,execute_sql 节点集成沙箱执行与日志记录
 - ✅ 设计 NL2SQL 提示词模板 (Few-shot 学习 + 动态 Schema 注入)
 - ✅ 实现 SQL 生成节点 (动态 Schema 感知)
 - ✅ 实现数据库工具函数 (只读查询 + 安全防护 + Schema 抽取)
-- ✅ 实现 SQL 执行节点
+- ✅ 实现 SQL 执行节点 (M5: 沙箱执行 + 行数限制 + 超时控制)
 - ✅ 实现 Schema 加载节点 (动态抽取数据库表结构)
-- ✅ 实现幻觉检测机制 (验证 LLM 只使用真实表/列名)
+- ✅ 实现 SQL 校验节点 (M4: sqlglot 语法校验 + Schema 校验 + 安全校验)
+- ✅ 实现 LLM Critique 自修复节点 (M4: 错误 SQL 自动修复,最多 3 次重试)
+- ✅ 实现条件路由 (M4: should_retry 根据校验结果决定执行或修复)
+- ✅ 实现 SQL 执行沙箱 (M5: 6 层安全防护)
+- ✅ 实现 SQL 执行日志 (M5: 记录执行历史与拦截原因)
 - ✅ 自动创建示例数据库 (5 张表, 56 条数据)
 
 ## 项目结构
 ```
 rookie-nl2sql/
 ├── graphs/
-│   ├── state.py              # State 定义
-│   ├── base_graph.py         # 基础图实现
+│   ├── state.py              # State 定义 (M4: +validation/retry_count, M5: +execution_log)
+│   ├── base_graph.py         # 基础图实现 (M4: +validate/critique, M5: +sandbox)
 │   └── nodes/
 │       ├── __init__.py
 │       ├── generate_sql.py   # M1: SQL 生成节点 (M3: 动态 Schema)
-│       ├── execute_sql.py    # M2: SQL 执行节点
-│       └── schema_loader.py  # M3: Schema 加载节点
+│       ├── execute_sql.py    # M2: SQL 执行节点 (M5: 沙箱执行 + 日志)
+│       ├── schema_loader.py  # M3: Schema 加载节点
+│       ├── validate_sql.py   # M4: SQL 校验节点 (语法/Schema/安全 + 条件路由)
+│       └── critique_sql.py   # M4: LLM Critique 自修复节点
 ├── tools/
 │   ├── __init__.py
-│   └── db.py                 # M2: 数据库工具函数 (M3: Schema 抽取)
+│   ├── db.py                 # M2: 数据库工具函数 (M3: Schema 抽取)
+│   ├── sandbox.py            # M5: SQL 执行沙箱 (6 层安全防护)
+│   └── sql_logger.py         # M5: SQL 执行日志记录器
 ├── prompts/
-│   └── nl2sql.txt           # M1/M3: NL2SQL 提示词模板 (动态 Schema 占位符)
+│   ├── nl2sql.txt            # M1/M3: NL2SQL 提示词模板 (动态 Schema 占位符)
+│   └── critique.txt          # M4: SQL 修复提示词模板
 ├── configs/
 │   ├── config.py             # 配置加载器
-│   └── dev.yaml              # 开发环境配置
+│   └── dev.yaml              # 开发环境配置 (M5: +security 配置)
 ├── data/
 │   └── chinook.db            # M2: 示例数据库 (自动生成)
 ├── scripts/
@@ -49,13 +62,17 @@ rookie-nl2sql/
 │   ├── test_m0_acceptance.py # M0 验收测试
 │   ├── test_m1_acceptance.py # M1 验收测试
 │   ├── test_m2_acceptance.py # M2 验收测试
-│   └── test_m3_acceptance.py # M3 验收测试
+│   ├── test_m3_acceptance.py # M3 验收测试
+│   ├── test_m4_acceptance.py # M4 验收测试 (7 Part, 35 测试点)
+│   └── test_m5_acceptance.py # M5 验收测试 (8 Part, 38 测试点)
 ├── docs/
 │   └── modules/
 │       ├── m0/               # M0 模块文档
 │       ├── m1/               # M1 模块文档
 │       ├── m2/               # M2 模块文档
-│       └── m3/               # M3 模块文档
+│       ├── m3/               # M3 模块文档
+│       ├── m4/               # M4 模块文档
+│       └── m5/               # M5 模块文档
 ├── .env.example              # 环境变量模板
 ├── requirements.txt          # 依赖清单
 └── README.md                # 项目说明
@@ -113,17 +130,13 @@ python configs/config.py
 # 运行 M0 基础图测试
 python graphs/base_graph.py
 
-# 运行 M0 验收测试
+# 运行各模块验收测试
 python tests/test_m0_acceptance.py
-
-# 运行 M1 验收测试 (需要配置 LLM API Key)
 python tests/test_m1_acceptance.py
-
-# 运行 M2 验收测试 (需要配置 LLM API Key)
 python tests/test_m2_acceptance.py
-
-# 运行 M3 验收测试 (需要配置 LLM API Key)
 python tests/test_m3_acceptance.py
+python tests/test_m4_acceptance.py
+python tests/test_m5_acceptance.py
 ```
 
 ## 验收标准
@@ -140,53 +153,73 @@ python tests/test_m3_acceptance.py
 ### M3 验收标准
 幻觉字段 ≤ 1 次 (10 条测试中最多 1 次引用不存在的表或列)。
 
-### 预期输出示例 (M3)
+### M4 验收标准
+3 个错误用例（列名错/聚合错/别名错）可自动修复。
+
+### M5 验收标准
+恶意 SQL 被拒且返回结构化错误信息。
+
+### 预期输出示例 (M5)
 ```
 ==================================================
-Starting NL2SQL Graph (M3 - Schema Ingestion)
+Starting NL2SQL Graph (M5 - Sandbox Execution)
 ==================================================
 
 === Parse Intent Node ===
-Question: 查询所有用户的订单数量
+Question: 查询所有用户的姓名
 Intent: {
   "type": "query",
-  "question_length": 13,
+  "question_length": 9,
   "has_keywords": true,
-  "parsed_at": "2024-01-15T10:30:00"
+  "parsed_at": "2026-03-31T11:55:30"
 }
 
 === Schema Loader Node ===
 Tables found: ['customers', 'employees', 'orders', 'products', 'users']
-Schema length: 523 chars
+Schema length: 1011 chars
 
 === Generate SQL Node ===
-Question: 查询所有用户的订单数量
-Calling LLM: deepseek
-Generated SQL: SELECT COUNT(*) FROM orders;
+Question: 查询所有用户的姓名
+Calling LLM: qwen
+Generated SQL: SELECT name FROM users;
 
-=== Execute SQL Node ===
-SQL: SELECT COUNT(*) FROM orders;
-Success: True
-Row Count: 1
-  (20,)
+=== Validate SQL Node ===
+SQL: SELECT name FROM users;
+Retry count: 0
+Validation: PASSED
+
+=== Execute SQL Node (Sandbox) ===
+SQL: SELECT name FROM users;
+✓ Success: 10 rows (0.3ms)
+  Columns: ['name']
+  ('user1',)
+  ('user2',)
+  ...
 
 === Echo Node ===
-Session ID: 550e8400-e29b-41d4-a716-446655440000
-Question: 查询所有用户的订单数量
-Schema: 523 chars loaded
-Candidate SQL: SELECT COUNT(*) FROM orders;
+Session ID: 0f99cd30-f099-4464-ab6f-2a124b0a3aba
+Question: 查询所有用户的姓名
+Schema: 1011 chars loaded
+Candidate SQL: SELECT name FROM users;
+Validation OK: True
+Retry Count: 0
 Execution OK: True
-Columns: ['COUNT(*)']
-Row Count: 1
-  (20,)
-Timestamp: 2024-01-15T10:30:00.123456
+Columns: ['name']
+Row Count: 10
+Execution Time: 0.3ms
+Timestamp: 2026-03-31T11:55:30
 
-Final State Keys: ['question', 'session_id', 'timestamp', 'intent', 'schema', 'candidate_sql', 'execution']
+Final State Keys: ['question', 'timestamp', 'session_id', 'intent',
+                   'candidate_sql', 'validation', 'execution',
+                   'schema', 'retry_count', 'execution_log']
 Intent Parsed: ✓
 Schema Loaded: ✓
 SQL Generated: ✓
+SQL Validated: ✓
+Retry Count: 0
 SQL Executed: ✓
-Result Rows: 1
+Result Rows: 10
+Execution Time: 0.3ms
 ```
 
 ## 核心代码说明
@@ -194,33 +227,52 @@ Result Rows: 1
 ### State 定义 (`graphs/state.py`)
 ```python
 class NL2SQLState(TypedDict):
-    question: str              # 用户问题
-    timestamp: Optional[str]   # 时间戳
-    session_id: Optional[str]  # 会话ID
-    intent: Optional[Dict]     # 意图对象
-    candidate_sql: Optional[str] # M1: 生成的 SQL 语句
-    execution: Optional[Dict]    # M2: SQL 执行结果
-    schema: Optional[str]         # M3: 动态 Schema 文本
+    question: str                    # 用户问题
+    timestamp: Optional[str]         # 时间戳
+    session_id: Optional[str]        # 会话ID
+    intent: Optional[Dict]           # 意图对象
+    candidate_sql: Optional[str]     # M1: 生成的 SQL 语句
+    validation: Optional[Dict]       # M4: SQL 校验结果
+    execution: Optional[Dict]        # M2: SQL 执行结果
+    schema: Optional[str]            # M3: 动态 Schema 文本
+    retry_count: Optional[int]       # M4: 自修复重试计数
+    execution_log: Optional[Dict]    # M5: SQL 执行日志
 ```
 
 ### 图节点 (`graphs/base_graph.py`)
 - **parse_intent_node**: 解析用户意图,提取基础信息
 - **schema_loader_node** (M3): 从数据库动态抽取 Schema
 - **generate_sql_node** (M1): 使用 LLM 和提示词工程生成 SQL (M3: 动态 Schema 注入)
-- **execute_sql_node** (M2): 执行 SQL 并返回查询结果
+- **validate_sql_node** (M4): 三层 SQL 校验 (语法/Schema/安全) + 条件路由
+- **critique_sql_node** (M4): LLM Critique 自修复错误 SQL
+- **execute_sql_node** (M2/M5): 通过沙箱执行 SQL 并返回查询结果
 - **echo_node**: 回显当前状态,用于验证
 
-### SQL 生成节点 (`graphs/nodes/generate_sql.py`)
-- 加载提示词模板 (`prompts/nl2sql.txt`)
-- 使用 Few-shot 学习引导 LLM
-- 解析 JSON 格式的响应
-- 支持多种 LLM 提供商 (DeepSeek, Qwen, OpenAI)
+### SQL 校验节点 (`graphs/nodes/validate_sql.py`) — M4
+- `validate_sql_syntax()`: 使用 sqlglot 进行 SQL 语法校验
+- `validate_sql_schema()`: 检测幻觉字段 (不存在的表名/列名),支持表别名和列别名识别
+- `validate_sql_safety()`: 安全校验 (仅允许 SELECT,阻止危险操作)
+- `should_retry()`: 条件路由函数,决定执行或修复
 
-### SQL 执行节点 (`graphs/nodes/execute_sql.py`)
-- 从 state 中获取 candidate_sql
-- 调用 `tools/db.query()` 执行 SQL
-- 将执行结果写入 state['execution']
-- 处理空 SQL 和执行错误
+### LLM Critique 节点 (`graphs/nodes/critique_sql.py`) — M4
+- 加载 `prompts/critique.txt` 修复提示词模板
+- 将错误信息、原始 SQL、Schema 发送给 LLM
+- 解析 JSON 格式的修复结果
+- 更新 candidate_sql 并递增 retry_count
+
+### SQL 执行沙箱 (`tools/sandbox.py`) — M5
+- **Layer 1**: 操作白名单 (仅允许 SELECT)
+- **Layer 2**: 危险关键字检测 (DROP/DELETE/UPDATE/INSERT/ALTER/CREATE/TRUNCATE)
+- **Layer 3**: 危险模式检测 (多语句注入/LOAD_EXTENSION/ATTACH/COMMIT)
+- **Layer 4**: 只读连接 (SQLite URI mode=ro)
+- **Layer 5**: 行数限制 (fetchmany,默认 1000 行)
+- **Layer 6**: 超时控制 (SIGALRM,默认 10 秒)
+- 返回结构化错误响应 (error_code + block_reason + execution_time_ms)
+
+### SQL 执行日志 (`tools/sql_logger.py`) — M5
+- `SQLLogger.log()`: 记录每次执行的详细信息
+- `SQLLogger.get_blocked_logs()`: 获取被拦截的查询
+- `SQLLogger.get_stats()`: 获取执行统计摘要
 
 ### 数据库工具 (`tools/db.py`)
 - `query()`: 执行 SELECT 查询,返回结构化结果
@@ -232,20 +284,34 @@ class NL2SQLState(TypedDict):
 
 ### 配置系统 (`configs/config.py`)
 - 支持从 `.env` 和 `dev.yaml` 读取配置
-- 支持点号访问嵌套配置 (如 `config.get('llm.model')`)
+- 支持点号访问嵌套配置 (如 `config.get('security.max_result_rows')`)
 - 环境变量优先级高于 YAML 配置
 - 支持多种 LLM 提供商配置
 
-### 提示词模板 (`prompts/nl2sql.txt`)
-- 动态 Schema 占位符 `{schema}` (M3: 运行时从数据库填充)
-- Few-shot 学习示例 (8 个示例)
-- 明确的 JSON 输出格式要求
-- 覆盖常见 SQL 查询模式 (SELECT, WHERE, GROUP BY, ORDER BY, LIMIT)
-- 约束 LLM 只使用已知的表名和列名
+### 提示词模板
+- `prompts/nl2sql.txt` (M1/M3): 动态 Schema 占位符 `{schema}` + Few-shot 学习示例
+- `prompts/critique.txt` (M4): SQL 修复提示词,包含错误信息、原始 SQL、Schema
+
+## 安全配置
+
+在 `configs/dev.yaml` 中配置安全参数:
+```yaml
+security:
+  enable_sandbox: true
+  allowed_operations: ["SELECT"]
+  max_execution_time: 10
+  max_result_rows: 1000
+```
 
 ## 下一步
-- **M4 (04-sql-guardrail)**: SQL 校验与自我修复
-- **M5 (05-exec-sandbox)**: 执行安全与沙箱
+- **M6 (06-rag-domain-qa)**: RAG 行业黑话与 QA-SQL 检索
+- **M7 (07-dialog-clarify)**: 多轮澄清与意图消歧
+- **M8 (08-join-fewshot)**: 多表联结与少样本模板
+- **M9 (09-answer-builder)**: 结果解释与自然语言回答
+- **M10 (10-eval-benchmark)**: 系统评测框架
+- **M11 (11-observability)**: 系统观测与日志
+- **M12 (12-api-ui)**: Web API 与最小前端
+- **M13 (13-deploy)**: 部署与配置
 
 ## 实践任务
 
@@ -254,11 +320,23 @@ class NL2SQLState(TypedDict):
 - 检测问题类型 (统计/查询/排序)
 - 提取关键词 (表名、字段名等)
 
-### 任务 2: 添加日志节点
-创建一个新的 `log_node`,记录每次查询的基础信息到文件。
+### 任务 2: 增强校验规则
+在 `validate_sql.py` 中添加语义级校验:
+- SELECT * + GROUP BY 但缺少聚合函数
+- HAVING 无 GROUP BY
+- ORDER BY 引用不存在的别名
 
-### 任务 3: 配置测试
-修改 `dev.yaml`,添加自定义配置项,并在代码中读取验证。
+### 任务 3: 校验规则可配置化
+将校验规则提取为配置,支持动态开关:
+```yaml
+validation:
+  enabled: true
+  max_retries: 3
+  rules:
+    syntax_check: true
+    schema_check: true
+    safety_check: true
+```
 
 ## 常见问题
 
@@ -275,12 +353,19 @@ A: 不需要。M0 只验证基础框架,不调用 LLM。M1 开始需要。
 A: 不需要。首次运行时 `tools/db.py` 会自动创建 `data/chinook.db` 并填充示例数据。
 
 **Q: 非 SELECT 语句会被执行吗?**
-A: 不会。`query()` 函数会检查 SQL 是否以 SELECT 开头,非 SELECT 语句直接返回错误。
+A: 不会。M5 沙箱会拦截所有非 SELECT 操作,返回结构化错误信息。
+
+**Q: SQL 校验失败后会怎样?**
+A: M4 自修复机制会将错误信息和 Schema 发送给 LLM 进行修复,最多重试 3 次。超过重试次数后仍会尝试执行。
+
+**Q: 如何查看 SQL 执行日志?**
+A: M5 的 SQLLogger 记录了所有执行历史,包括被拦截的查询和拦截原因。
 
 ## 技术栈
 - **LangGraph**: 状态图编排框架
 - **LangChain**: LLM 应用开发框架
 - **SQLite**: 轻量级嵌入式数据库
+- **sqlglot**: SQL 解析与校验 (M4)
 - **Python-dotenv**: 环境变量管理
 - **PyYAML**: YAML 配置解析
 

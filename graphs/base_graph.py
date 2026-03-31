@@ -5,6 +5,7 @@ M1: Extended with generate_sql node.
 M2: Extended with execute_sql node.
 M3: Extended with schema_loader node.
 M4: Extended with validate_sql and critique_sql nodes (self-repair loop).
+M5: Extended with sandbox execution and SQL logging.
 """
 import sys
 import os
@@ -99,7 +100,10 @@ def echo_node(state: NL2SQLState) -> NL2SQLState:
     execution = state.get('execution')
     if execution:
         print(f"Execution OK: {execution.get('ok')}")
-        if execution.get('ok'):
+        if execution.get('blocked'):
+            print(f"⛔ BLOCKED: {execution.get('error')}")
+            print(f"   Error Code: {execution.get('error_code')}")
+        elif execution.get('ok'):
             print(f"Columns: {execution.get('columns')}")
             print(f"Row Count: {execution.get('row_count')}")
             rows = execution.get('rows', [])
@@ -109,6 +113,11 @@ def echo_node(state: NL2SQLState) -> NL2SQLState:
                 print(f"  ... ({len(rows) - 5} more rows)")
         else:
             print(f"Execution Error: {execution.get('error')}")
+            print(f"   Error Code: {execution.get('error_code')}")
+
+        exec_time = execution.get('execution_time_ms')
+        if exec_time is not None:
+            print(f"Execution Time: {exec_time:.1f}ms")
 
     print(f"Timestamp: {state.get('timestamp')}")
     print(f"\n{'='*50}\n")
@@ -180,10 +189,11 @@ def run_query(question: str, session_id: str = None) -> NL2SQLState:
         "schema": None,
         "validation": None,
         "retry_count": 0,
+        "execution_log": None,
     }
 
     print(f"\n{'='*50}")
-    print(f"Starting NL2SQL Graph (M4 - SQL Guardrail)")
+    print(f"Starting NL2SQL Graph (M5 - Sandbox Execution)")
     print(f"{'='*50}")
 
     result = graph.invoke(initial_state)
@@ -199,7 +209,7 @@ if __name__ == "__main__":
     ]
 
     print("\n" + "="*70)
-    print("M4 - NL2SQL Base Graph Test")
+    print("M5 - NL2SQL Base Graph Test (Sandbox)")
     print("="*70)
 
     for i, question in enumerate(test_questions, 1):
@@ -213,10 +223,16 @@ if __name__ == "__main__":
         print(f"SQL Validated: {'✓' if validation.get('ok') else '✗'}")
         print(f"Retry Count: {result.get('retry_count', 0)}")
         exec_result = result.get('execution', {})
+        exec_log = result.get('execution_log', {})
         print(f"SQL Executed: {'✓' if exec_result.get('ok') else '✗'}")
+        if exec_log.get('blocked'):
+            print(f"⛔ Blocked: {exec_log.get('block_reason')}")
         if exec_result.get('ok'):
             print(f"Result Rows: {exec_result.get('row_count', 0)}")
+        exec_time = exec_result.get('execution_time_ms')
+        if exec_time is not None:
+            print(f"Execution Time: {exec_time:.1f}ms")
 
     print("\n" + "="*70)
-    print("M4 Test Complete!")
+    print("M5 Test Complete!")
     print("="*70)

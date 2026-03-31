@@ -43,3 +43,6 @@ class NL2SQLState(TypedDict):
 
     # Retry counter for self-repair loop (M4)
     retry_count: Optional[int]
+
+    # SQL execution log (M5)
+    execution_log: Optional[Dict[str, Any]]
