@@ -7,7 +7,7 @@ from datetime import datetime
 
 class NL2SQLState(TypedDict):
     """
-    Base state for the NL2SQL graph.
+    Base state for  NL2SQL graph.
 
     This state will be extended in future modules with:
     - normalized_question (M7)
@@ -49,3 +49,15 @@ class NL2SQLState(TypedDict):
 
     # RAG evidence (M6)
     rag_evidence: Optional[Dict[str, Any]]
+
+    # M7: Dialog and clarification
+    ambiguity_detection: Optional[Dict[str, Any]]
+    question_classification: Optional[str]
+    needs_clarification: Optional[bool]
+    clarification_question: Optional[str]
+    clarification_type: Optional[str]
+    clarification_response: Optional[str]
+    normalized_question: Optional[str]
+    extracted_intent: Optional[Dict[str, Any]]
+    dialog_manager: Optional[Any]
+    dialog_round: Optional[int]

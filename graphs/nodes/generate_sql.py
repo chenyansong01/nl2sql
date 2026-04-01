@@ -104,17 +104,22 @@ def generate_sql_node(state: NL2SQLState) -> NL2SQLState:
     M1: Uses prompt engineering with few-shot examples to generate SQL.
     M3: Dynamically injects database schema from state into the prompt.
     M6: Uses RAG retrieval to enhance prompt with industry terms and SQL templates.
+    M7: Uses normalized question from multi-turn dialog to generate SQL.
 
     Args:
-        state: Current state containing the question, schema, and rag_evidence
+        state: Current state containing question, schema, rag_evidence, and normalized_question
 
     Returns:
         Updated state with candidate_sql field
     """
     question = state.get("question", "")
+    normalized_question = state.get("normalized_question", "")
     schema = state.get("schema", "")
     rag_evidence = state.get("rag_evidence", {})
-
+    
+    # M7: 使用规范化的问题（如果存在）
+    question_to_use = normalized_question if normalized_question else question
+    
     # Load prompt template
     prompt_template = load_prompt("nl2sql.txt")
 
@@ -132,7 +137,7 @@ def generate_sql_node(state: NL2SQLState) -> NL2SQLState:
     prompt = prompt_template.format(
         schema=schema,
         rag_evidence=rag_section,
-        question=question
+        question=question_to_use
     )
 
     # Get LLM instance
@@ -140,7 +145,9 @@ def generate_sql_node(state: NL2SQLState) -> NL2SQLState:
 
     # Invoke LLM
     print(f"\n=== Generate SQL Node ===")
-    print(f"Question: {question}")
+    print(f"Original Question: {question}")
+    if normalized_question:
+        print(f"Normalized Question: {normalized_question}")
     print(f"Calling LLM: {config.get('llm_provider')}")
     
     if rag_evidence:

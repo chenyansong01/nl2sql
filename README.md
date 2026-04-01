@@ -1,4 +1,4 @@
-# M0-M6: 项目脚手架、提示词工程、数据库操作、Schema 感知、SQL 校验与执行安全、RAG 行业黑话理解
+# M0-M7: 项目脚手架、提示词工程、数据库操作、Schema 感知、SQL 校验与执行安全、RAG 行业黑话理解、多轮对话与澄清
 
 ## 模块目标
 - **M0**: 构建最小可运行 LangGraph 程序,具备基础输入输出与配置读取能力
@@ -8,6 +8,7 @@
 - **M4**: SQL 校验与自我修复,使用 sqlglot 语法校验 + LLM Critique 自修复循环
 - **M5**: 执行安全与沙箱,多层安全防护 + 只读连接 + 执行日志
 - **M6**: RAG 行业黑话理解,构建行业术语映射表与 QA 对应集,向量化存入 FAISS,在生成 SQL 前检索关联模板增强提示词
+- **M7**: 多轮对话与澄清,识别模糊问题并主动向用户澄清,提升 SQL 生成的准确性
 
 ## 关键功能点
 - ✅ 构建基础 State 结构
@@ -36,21 +37,29 @@
 - ✅ 实现行业术语映射表 (M6: 20 个术语,包含电商/金融/通用黑话)
 - ✅ 实现 QA 对应集 (M6: 41 个历史问题和 SQL 模板)
 - ✅ 自动创建示例数据库 (5 张表, 56 条数据)
+- ✅ 实现模糊问题识别节点 (M7: 检测时间/聚合/筛选/上下文/复杂问题)
+- ✅ 实现智能澄清问题生成节点 (M7: 根据模糊类型生成针对性澄清)
+- ✅ 实现多轮对话状态管理 (M7: DialogManager 对话历史和轮次管理)
+- ✅ 实现问题规范化节点 (M7: 合并原始问题和澄清响应)
+- ✅ 集成 M7 节点到 LangGraph 工作流 (多轮对话支持)
 
 ## 项目结构
 ```
 rookie-nl2sql/
 ├── graphs/
-│   ├── state.py              # State 定义 (M4: +validation/retry_count, M5: +execution_log, M6: +rag_evidence)
-│   ├── base_graph.py         # 基础图实现 (M4: +validate/critique, M5: +sandbox, M6: +rag_retrieval)
+│   ├── state.py              # State 定义 (M4: +validation/retry_count, M5: +execution_log, M6: +rag_evidence, M7: +dialog相关字段)
+│   ├── base_graph.py         # 基础图实现 (M4: +validate/critique, M5: +sandbox, M6: +rag_retrieval, M7: +dialog)
 │   └── nodes/
 │       ├── __init__.py
-│       ├── generate_sql.py   # M1: SQL 生成节点 (M3: 动态 Schema, M6: RAG 增强)
+│       ├── generate_sql.py   # M1: SQL 生成节点 (M3: 动态 Schema, M6: RAG 增强, M7: 使用规范化问题)
 │       ├── execute_sql.py    # M2: SQL 执行节点 (M5: 沙箱执行 + 日志)
 │       ├── schema_loader.py  # M3: Schema 加载节点
 │       ├── validate_sql.py   # M4: SQL 校验节点 (语法/Schema/安全 + 条件路由)
 │       ├── critique_sql.py   # M4: LLM Critique 自修复节点
-│       └── rag_retrieval.py # M6: RAG 检索节点 (行业术语 + SQL 模板)
+│       ├── rag_retrieval.py # M6: RAG 检索节点 (行业术语 + SQL 模板)
+│       ├── clarify_intent.py # M7: 模糊问题识别节点
+│       ├── generate_clarification.py # M7: 智能澄清问题生成节点
+│       └── normalize_query.py # M7: 问题规范化节点
 ├── tools/
 │   ├── __init__.py
 │   ├── db.py                 # M2: 数据库工具函数 (M3: Schema 抽取)
@@ -59,7 +68,8 @@ rookie-nl2sql/
 │   ├── embedding.py          # M6: 文本嵌入 (Qwen/OpenAI/本地模型)
 │   ├── vector_store.py       # M6: FAISS 向量存储 (术语/QA 对索引)
 │   ├── rag_retriever.py     # M6: RAG 检索器 (术语/QA 检索 + 格式化)
-│   └── init_vector_store.py  # M6: 向量存储初始化脚本
+│   ├── init_vector_store.py  # M6: 向量存储初始化脚本
+│   └── dialog_manager.py   # M7: 对话管理器
 ├── prompts/
 │   ├── nl2sql.txt            # M1/M3/M6: NL2SQL 提示词模板 (动态 Schema + RAG 证据)
 │   └── critique.txt          # M4: SQL 修复提示词模板
@@ -83,6 +93,7 @@ rookie-nl2sql/
 │   ├── test_m4_acceptance.py # M4 验收测试 (7 Part, 35 测试点)
 │   ├── test_m5_acceptance.py # M5 验收测试 (8 Part, 38 测试点)
 │   ├── test_m6_acceptance.py # M6 验收测试 (6 Part, 完整 RAG 流程)
+│   ├── test_m7_acceptance.py # M7 验收测试 (5 Part, 完整对话流程)
 │   └── compare_m5_m6_with_db.py # M5 vs M6 对比测试 (真实数据库执行)
 ├── docs/
 │   └── modules/
@@ -158,12 +169,16 @@ python tests/test_m3_acceptance.py
 python tests/test_m4_acceptance.py
 python tests/test_m5_acceptance.py
 python tests/test_m6_acceptance.py
+python tests/test_m7_acceptance.py
 
 # 初始化 RAG 向量存储 (M6 首次运行前必须执行)
 python tools/init_vector_store.py
 
 # 运行 M5 vs M6 对比测试
 python tests/compare_m5_m6_with_db.py
+
+# 运行 M7 多轮对话测试
+python graphs/base_graph.py --enable-dialog
 ```
 
 ## 验收标准
@@ -188,6 +203,9 @@ python tests/compare_m5_m6_with_db.py
 
 ### M6 验收标准
 在黑话数据集上,生成正确率提升 ≥ 15%。
+
+### M7 验收标准
+模糊问题识别准确率 ≥ 80%，澄清准确率 ≥ 80%，多轮对话成功率 ≥ 75%，模糊度降低 ≥ 30%。
 
 ### 预期输出示例 (M5)
 ```

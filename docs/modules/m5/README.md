@@ -24,3 +24,8 @@ M5 模块为 NL2SQL 系统添加了执行安全防护与权限隔离，确保 SQ
 ```bash
 python tests/test_m5_acceptance.py
 ```
+
+## 下一步
+
+- **M6 (06-rag-domain-qa)**: RAG 行业黑话与 QA-SQL 检索，提升对行业黑话的理解能力
+- **M7 (07-dialog-clarify)**: 多轮对话与澄清，识别模糊问题并主动向用户澄清
