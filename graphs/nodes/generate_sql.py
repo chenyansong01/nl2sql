@@ -101,24 +101,39 @@ def extract_json_from_response(response_text: str) -> Dict[str, Any]:
 def generate_sql_node(state: NL2SQLState) -> NL2SQLState:
     """
     Generate SQL from natural language question using LLM.
-
     M1: Uses prompt engineering with few-shot examples to generate SQL.
     M3: Dynamically injects database schema from state into the prompt.
+    M6: Uses RAG retrieval to enhance prompt with industry terms and SQL templates.
 
     Args:
-        state: Current state containing the question and schema
+        state: Current state containing the question, schema, and rag_evidence
 
     Returns:
         Updated state with candidate_sql field
     """
     question = state.get("question", "")
     schema = state.get("schema", "")
+    rag_evidence = state.get("rag_evidence", {})
 
     # Load prompt template
     prompt_template = load_prompt("nl2sql.txt")
 
-    # Format prompt with schema and question
-    prompt = prompt_template.format(schema=schema, question=question)
+    # Build RAG evidence section
+    rag_section = ""
+    if rag_evidence:
+        try:
+            from tools.rag_retriever import RAGRetriever
+            retriever = RAGRetriever()
+            rag_section = retriever.format_retrieval_for_prompt(rag_evidence)
+        except Exception as e:
+            print(f"Warning: Failed to format RAG evidence: {e}")
+
+    # Format prompt with schema, RAG evidence, and question
+    prompt = prompt_template.format(
+        schema=schema,
+        rag_evidence=rag_section,
+        question=question
+    )
 
     # Get LLM instance
     llm = get_llm_from_config()
@@ -127,6 +142,9 @@ def generate_sql_node(state: NL2SQLState) -> NL2SQLState:
     print(f"\n=== Generate SQL Node ===")
     print(f"Question: {question}")
     print(f"Calling LLM: {config.get('llm_provider')}")
+    
+    if rag_evidence:
+        print(f"RAG Evidence: {len(rag_evidence.get('terms', []))} terms, {len(rag_evidence.get('qa_pairs', []))} QA pairs")
 
     try:
         response = llm.invoke(prompt)

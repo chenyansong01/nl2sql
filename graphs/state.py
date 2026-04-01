@@ -46,3 +46,6 @@ class NL2SQLState(TypedDict):
 
     # SQL execution log (M5)
     execution_log: Optional[Dict[str, Any]]
+
+    # RAG evidence (M6)
+    rag_evidence: Optional[Dict[str, Any]]

@@ -1,4 +1,4 @@
-# M0-M5: 项目脚手架、提示词工程、数据库操作、Schema 感知、SQL 校验与执行安全
+# M0-M6: 项目脚手架、提示词工程、数据库操作、Schema 感知、SQL 校验与执行安全、RAG 行业黑话理解
 
 ## 模块目标
 - **M0**: 构建最小可运行 LangGraph 程序,具备基础输入输出与配置读取能力
@@ -7,6 +7,7 @@
 - **M3**: 动态抽取数据库 Schema,让模型只使用真实存在的表与列
 - **M4**: SQL 校验与自我修复,使用 sqlglot 语法校验 + LLM Critique 自修复循环
 - **M5**: 执行安全与沙箱,多层安全防护 + 只读连接 + 执行日志
+- **M6**: RAG 行业黑话理解,构建行业术语映射表与 QA 对应集,向量化存入 FAISS,在生成 SQL 前检索关联模板增强提示词
 
 ## 关键功能点
 - ✅ 构建基础 State 结构
@@ -18,8 +19,9 @@
 - ✅ M3 扩展图结构: `parse_intent → schema_loader → generate_sql → execute_sql → echo → END`
 - ✅ M4 扩展图结构: `parse_intent → schema_loader → generate_sql → validate_sql → [critique → validate] → execute_sql → echo → END`
 - ✅ M5 扩展图结构: 同 M4,execute_sql 节点集成沙箱执行与日志记录
-- ✅ 设计 NL2SQL 提示词模板 (Few-shot 学习 + 动态 Schema 注入)
-- ✅ 实现 SQL 生成节点 (动态 Schema 感知)
+- ✅ M6 扩展图结构: `parse_intent → schema_loader → rag_retrieval → generate_sql → validate_sql → [critique → validate] → execute_sql → echo → END`
+- ✅ 设计 NL2SQL 提示词模板 (Few-shot 学习 + 动态 Schema 注入 + RAG 证据)
+- ✅ 实现 SQL 生成节点 (动态 Schema 感知 + RAG 增强)
 - ✅ 实现数据库工具函数 (只读查询 + 安全防护 + Schema 抽取)
 - ✅ 实现 SQL 执行节点 (M5: 沙箱执行 + 行数限制 + 超时控制)
 - ✅ 实现 Schema 加载节点 (动态抽取数据库表结构)
@@ -28,34 +30,49 @@
 - ✅ 实现条件路由 (M4: should_retry 根据校验结果决定执行或修复)
 - ✅ 实现 SQL 执行沙箱 (M5: 6 层安全防护)
 - ✅ 实现 SQL 执行日志 (M5: 记录执行历史与拦截原因)
+- ✅ 实现 RAG 检索节点 (M6: 行业术语 + SQL 模板检索)
+- ✅ 实现向量存储 (M6: FAISS 索引 + 术语/QA 对向量化)
+- ✅ 实现文本嵌入 (M6: 支持 Qwen/OpenAI/本地模型)
+- ✅ 实现行业术语映射表 (M6: 20 个术语,包含电商/金融/通用黑话)
+- ✅ 实现 QA 对应集 (M6: 41 个历史问题和 SQL 模板)
 - ✅ 自动创建示例数据库 (5 张表, 56 条数据)
 
 ## 项目结构
 ```
 rookie-nl2sql/
 ├── graphs/
-│   ├── state.py              # State 定义 (M4: +validation/retry_count, M5: +execution_log)
-│   ├── base_graph.py         # 基础图实现 (M4: +validate/critique, M5: +sandbox)
+│   ├── state.py              # State 定义 (M4: +validation/retry_count, M5: +execution_log, M6: +rag_evidence)
+│   ├── base_graph.py         # 基础图实现 (M4: +validate/critique, M5: +sandbox, M6: +rag_retrieval)
 │   └── nodes/
 │       ├── __init__.py
-│       ├── generate_sql.py   # M1: SQL 生成节点 (M3: 动态 Schema)
+│       ├── generate_sql.py   # M1: SQL 生成节点 (M3: 动态 Schema, M6: RAG 增强)
 │       ├── execute_sql.py    # M2: SQL 执行节点 (M5: 沙箱执行 + 日志)
 │       ├── schema_loader.py  # M3: Schema 加载节点
 │       ├── validate_sql.py   # M4: SQL 校验节点 (语法/Schema/安全 + 条件路由)
-│       └── critique_sql.py   # M4: LLM Critique 自修复节点
+│       ├── critique_sql.py   # M4: LLM Critique 自修复节点
+│       └── rag_retrieval.py # M6: RAG 检索节点 (行业术语 + SQL 模板)
 ├── tools/
 │   ├── __init__.py
 │   ├── db.py                 # M2: 数据库工具函数 (M3: Schema 抽取)
 │   ├── sandbox.py            # M5: SQL 执行沙箱 (6 层安全防护)
-│   └── sql_logger.py         # M5: SQL 执行日志记录器
+│   ├── sql_logger.py         # M5: SQL 执行日志记录器
+│   ├── embedding.py          # M6: 文本嵌入 (Qwen/OpenAI/本地模型)
+│   ├── vector_store.py       # M6: FAISS 向量存储 (术语/QA 对索引)
+│   ├── rag_retriever.py     # M6: RAG 检索器 (术语/QA 检索 + 格式化)
+│   └── init_vector_store.py  # M6: 向量存储初始化脚本
 ├── prompts/
-│   ├── nl2sql.txt            # M1/M3: NL2SQL 提示词模板 (动态 Schema 占位符)
+│   ├── nl2sql.txt            # M1/M3/M6: NL2SQL 提示词模板 (动态 Schema + RAG 证据)
 │   └── critique.txt          # M4: SQL 修复提示词模板
 ├── configs/
 │   ├── config.py             # 配置加载器
 │   └── dev.yaml              # 开发环境配置 (M5: +security 配置)
 ├── data/
-│   └── chinook.db            # M2: 示例数据库 (自动生成)
+│   ├── chinook.db            # M2: 示例数据库 (自动生成)
+│   ├── jargon_vectors_terms.index  # M6: FAISS 术语索引
+│   ├── jargon_vectors_terms.pkl    # M6: FAISS 术语元数据
+│   ├── jargon_vectors_qa.index     # M6: FAISS QA 对索引
+│   ├── jargon_vectors_qa.pkl       # M6: FAISS QA 对元数据
+│   └── jargon_knowledge_base.py # M6: 行业术语映射表与 QA 对应集
 ├── scripts/
 │   └── init_db.py            # M2: 数据库初始化脚本
 ├── tests/
@@ -64,7 +81,9 @@ rookie-nl2sql/
 │   ├── test_m2_acceptance.py # M2 验收测试
 │   ├── test_m3_acceptance.py # M3 验收测试
 │   ├── test_m4_acceptance.py # M4 验收测试 (7 Part, 35 测试点)
-│   └── test_m5_acceptance.py # M5 验收测试 (8 Part, 38 测试点)
+│   ├── test_m5_acceptance.py # M5 验收测试 (8 Part, 38 测试点)
+│   ├── test_m6_acceptance.py # M6 验收测试 (6 Part, 完整 RAG 流程)
+│   └── compare_m5_m6_with_db.py # M5 vs M6 对比测试 (真实数据库执行)
 ├── docs/
 │   └── modules/
 │       ├── m0/               # M0 模块文档
@@ -72,7 +91,8 @@ rookie-nl2sql/
 │       ├── m2/               # M2 模块文档
 │       ├── m3/               # M3 模块文档
 │       ├── m4/               # M4 模块文档
-│       └── m5/               # M5 模块文档
+│       ├── m5/               # M5 模块文档
+│       └── m6/               # M6 模块文档
 ├── .env.example              # 环境变量模板
 ├── requirements.txt          # 依赖清单
 └── README.md                # 项目说明
@@ -137,6 +157,13 @@ python tests/test_m2_acceptance.py
 python tests/test_m3_acceptance.py
 python tests/test_m4_acceptance.py
 python tests/test_m5_acceptance.py
+python tests/test_m6_acceptance.py
+
+# 初始化 RAG 向量存储 (M6 首次运行前必须执行)
+python tools/init_vector_store.py
+
+# 运行 M5 vs M6 对比测试
+python tests/compare_m5_m6_with_db.py
 ```
 
 ## 验收标准
@@ -158,6 +185,9 @@ python tests/test_m5_acceptance.py
 
 ### M5 验收标准
 恶意 SQL 被拒且返回结构化错误信息。
+
+### M6 验收标准
+在黑话数据集上,生成正确率提升 ≥ 15%。
 
 ### 预期输出示例 (M5)
 ```
@@ -237,12 +267,14 @@ class NL2SQLState(TypedDict):
     schema: Optional[str]            # M3: 动态 Schema 文本
     retry_count: Optional[int]       # M4: 自修复重试计数
     execution_log: Optional[Dict]    # M5: SQL 执行日志
+    rag_evidence: Optional[Dict]     # M6: RAG 检索证据 (术语 + QA 对)
 ```
 
 ### 图节点 (`graphs/base_graph.py`)
 - **parse_intent_node**: 解析用户意图,提取基础信息
 - **schema_loader_node** (M3): 从数据库动态抽取 Schema
-- **generate_sql_node** (M1): 使用 LLM 和提示词工程生成 SQL (M3: 动态 Schema 注入)
+- **rag_retrieval_node** (M6): 检索相关行业术语和 SQL 模板,增强提示词
+- **generate_sql_node** (M1): 使用 LLM 和提示词工程生成 SQL (M3: 动态 Schema 注入, M6: RAG 增强)
 - **validate_sql_node** (M4): 三层 SQL 校验 (语法/Schema/安全) + 条件路由
 - **critique_sql_node** (M4): LLM Critique 自修复错误 SQL
 - **execute_sql_node** (M2/M5): 通过沙箱执行 SQL 并返回查询结果
@@ -289,8 +321,33 @@ class NL2SQLState(TypedDict):
 - 支持多种 LLM 提供商配置
 
 ### 提示词模板
-- `prompts/nl2sql.txt` (M1/M3): 动态 Schema 占位符 `{schema}` + Few-shot 学习示例
+- `prompts/nl2sql.txt` (M1/M3/M6): 动态 Schema 占位符 `{schema}` + Few-shot 学习示例 + RAG 证据占位符 `{rag_evidence}`
 - `prompts/critique.txt` (M4): SQL 修复提示词,包含错误信息、原始 SQL、Schema
+
+### RAG 检索节点 (`graphs/nodes/rag_retrieval.py`) — M6
+- `retrieve()`: 检索相关行业术语和 SQL 模板
+- `format_retrieval_for_prompt()`: 将检索结果格式化为 LLM prompt
+- `extract_key_terms()`: 从问题中提取关键术语
+- `get_sql_hints()`: 获取 SQL 生成提示
+
+### 向量存储 (`tools/vector_store.py`) — M6
+- `JargonVectorStore`: 基于 FAISS 的向量存储
+- `add_term()`: 添加行业术语到向量存储
+- `add_qa_pair()`: 添加 QA 对到向量存储
+- `search_terms()`: 搜索相关行业术语
+- `search_qa_pairs()`: 搜索相关 SQL 模板
+- `save()` / `load()`: 保存/加载向量存储到磁盘
+
+### 文本嵌入 (`tools/embedding.py`) — M6
+- `BaseEmbedding`: 嵌入模型基类
+- `OpenAIEmbedding`: OpenAI API 嵌入
+- `QwenEmbedding`: 阿里云 Qwen API 嵌入
+- `get_embedding()`: 工厂函数,根据配置返回嵌入实例
+
+### 行业知识库 (`data/jargon_knowledge_base.py`) — M6
+- `INDUSTRY_TERMS`: 20 个行业术语映射 (电商/金融/通用)
+- `QA_PAIRS`: 41 个历史问题和 SQL 模板
+- `JARGON_TEST_DATASET`: 32 个黑话测试用例
 
 ## 安全配置
 
@@ -304,7 +361,7 @@ security:
 ```
 
 ## 下一步
-- **M6 (06-rag-domain-qa)**: RAG 行业黑话与 QA-SQL 检索
+- ✅ **M6 (06-rag-domain-qa)**: RAG 行业黑话与 QA-SQL 检索 (已完成)
 - **M7 (07-dialog-clarify)**: 多轮澄清与意图消歧
 - **M8 (08-join-fewshot)**: 多表联结与少样本模板
 - **M9 (09-answer-builder)**: 结果解释与自然语言回答
@@ -361,11 +418,24 @@ A: M4 自修复机制会将错误信息和 Schema 发送给 LLM 进行修复,最
 **Q: 如何查看 SQL 执行日志?**
 A: M5 的 SQLLogger 记录了所有执行历史,包括被拦截的查询和拦截原因。
 
+**Q: M6 首次运行需要做什么?**
+A: 需要先初始化 RAG 向量存储: `python tools/init_vector_store.py`。这会将行业术语和 QA 对向量化并保存到 FAISS 索引中。
+
+**Q: M6 如何提升 SQL 生成准确率?**
+A: M6 通过 RAG 检索相关行业术语和 SQL 模板,在生成 SQL 前将这些信息注入到提示词中,帮助 LLM 更好地理解行业黑话并生成正确的 SQL。在黑话数据集上预期提升 ≥ 15%。
+
+**Q: 如何测试 M5 vs M6 的效果对比?**
+A: 运行 `python tests/compare_m5_m6_with_db.py`,该脚本会分别运行 M5 (无 RAG) 和 M6 (有 RAG) 模式,对比两者的准确率和通过率。
+
+**Q: M6 支持哪些嵌入模型?**
+A: 支持 Qwen (通义千问)、OpenAI 和本地嵌入模型。通过 `.env` 文件中的 `LLM_PROVIDER` 配置选择。
+
 ## 技术栈
 - **LangGraph**: 状态图编排框架
 - **LangChain**: LLM 应用开发框架
 - **SQLite**: 轻量级嵌入式数据库
 - **sqlglot**: SQL 解析与校验 (M4)
+- **FAISS**: 向量相似度搜索 (M6)
 - **Python-dotenv**: 环境变量管理
 - **PyYAML**: YAML 配置解析
 

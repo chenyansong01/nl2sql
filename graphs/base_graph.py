@@ -6,6 +6,7 @@ M2: Extended with execute_sql node.
 M3: Extended with schema_loader node.
 M4: Extended with validate_sql and critique_sql nodes (self-repair loop).
 M5: Extended with sandbox execution and SQL logging.
+M6: Extended with RAG retrieval for industry jargon understanding.
 """
 import sys
 import os
@@ -32,6 +33,7 @@ try:
     from graphs.nodes import (
         generate_sql_node, execute_sql_node, schema_loader_node,
         validate_sql_node, critique_sql_node, should_retry,
+        rag_retrieval_node,
     )
 except ImportError:
     from state import NL2SQLState
@@ -40,6 +42,7 @@ except ImportError:
     from nodes.schema_loader import schema_loader_node
     from nodes.validate_sql import validate_sql_node, should_retry
     from nodes.critique_sql import critique_sql_node
+    from nodes.rag_retrieval import rag_retrieval_node
 
 
 def parse_intent_node(state: NL2SQLState) -> NL2SQLState:
@@ -75,6 +78,8 @@ def echo_node(state: NL2SQLState) -> NL2SQLState:
     M2: Also displays execution results.
     M3: Also displays schema info.
     M4: Also displays validation results and retry count.
+    M5: Also displays execution log and sandbox info.
+    M6: Also displays RAG evidence.
     """
     print(f"\n=== Echo Node ===")
     print(f"Session ID: {state.get('session_id')}")
@@ -84,6 +89,13 @@ def echo_node(state: NL2SQLState) -> NL2SQLState:
     schema = state.get('schema')
     if schema:
         print(f"Schema: {len(schema)} chars loaded")
+
+    rag_evidence = state.get('rag_evidence')
+    if rag_evidence:
+        print(f"RAG Evidence:")
+        print(f"  Key Terms: {rag_evidence.get('key_terms', [])}")
+        print(f"  Terms Retrieved: {len(rag_evidence.get('terms', []))}")
+        print(f"  QA Pairs Retrieved: {len(rag_evidence.get('qa_pairs', []))}")
 
     candidate_sql = state.get('candidate_sql')
     if candidate_sql:
@@ -125,7 +137,7 @@ def echo_node(state: NL2SQLState) -> NL2SQLState:
     return state
 
 
-def build_graph() -> StateGraph:
+def build_graph(enable_rag: bool = True) -> StateGraph:
     """
     Build the base NL2SQL graph.
     M0: parse_intent -> echo
@@ -135,11 +147,22 @@ def build_graph() -> StateGraph:
     M4: parse_intent -> schema_loader -> generate_sql -> validate_sql
         -> [pass] execute_sql -> echo -> END
         -> [fail] critique_sql -> validate_sql (loop, max 3 retries)
+    M5: Same as M4, but with sandbox execution and SQL logging
+    M6 (enable_rag=True): parse_intent -> schema_loader -> rag_retrieval -> generate_sql -> validate_sql
+        -> [pass] execute_sql -> echo -> END
+        -> [fail] critique_sql -> validate_sql (loop, max 3 retries)
+    M5 (enable_rag=False): parse_intent -> schema_loader -> generate_sql -> validate_sql
+        -> [pass] execute_sql -> echo -> END
+        -> [fail] critique_sql -> validate_sql (loop, max 3 retries)
+    
+    Args:
+        enable_rag: Whether to enable RAG retrieval node (default: True)
     """
     workflow = StateGraph(NL2SQLState)
 
     workflow.add_node("parse_intent", parse_intent_node)
     workflow.add_node("schema_loader", schema_loader_node)
+    workflow.add_node("rag_retrieval", rag_retrieval_node)
     workflow.add_node("generate_sql", generate_sql_node)
     workflow.add_node("validate_sql", validate_sql_node)
     workflow.add_node("critique_sql", critique_sql_node)
@@ -148,7 +171,13 @@ def build_graph() -> StateGraph:
 
     workflow.set_entry_point("parse_intent")
     workflow.add_edge("parse_intent", "schema_loader")
-    workflow.add_edge("schema_loader", "generate_sql")
+    
+    if enable_rag:
+        workflow.add_edge("schema_loader", "rag_retrieval")
+        workflow.add_edge("rag_retrieval", "generate_sql")
+    else:
+        workflow.add_edge("schema_loader", "generate_sql")
+    
     workflow.add_edge("generate_sql", "validate_sql")
     workflow.add_conditional_edges("validate_sql", should_retry, {
         "execute_sql": "execute_sql",
@@ -163,13 +192,14 @@ def build_graph() -> StateGraph:
     return graph
 
 
-def run_query(question: str, session_id: str = None) -> NL2SQLState:
+def run_query(question: str, session_id: str = None, enable_rag: bool = True) -> NL2SQLState:
     """
     Run a single query through the graph.
 
     Args:
         question: Natural language question
         session_id: Optional session identifier
+        enable_rag: Whether to enable RAG retrieval (default: True)
 
     Returns:
         Final state after graph execution
@@ -177,7 +207,7 @@ def run_query(question: str, session_id: str = None) -> NL2SQLState:
     if session_id is None:
         session_id = str(uuid.uuid4())
 
-    graph = build_graph()
+    graph = build_graph(enable_rag=enable_rag)
 
     initial_state: NL2SQLState = {
         "question": question,
@@ -190,10 +220,12 @@ def run_query(question: str, session_id: str = None) -> NL2SQLState:
         "validation": None,
         "retry_count": 0,
         "execution_log": None,
+        "rag_evidence": None,
     }
 
+    mode_name = "M6 (RAG Enhancement)" if enable_rag else "M5 (No RAG)"
     print(f"\n{'='*50}")
-    print(f"Starting NL2SQL Graph (M5 - Sandbox Execution)")
+    print(f"Starting NL2SQL Graph ({mode_name})")
     print(f"{'='*50}")
 
     result = graph.invoke(initial_state)
@@ -209,7 +241,7 @@ if __name__ == "__main__":
     ]
 
     print("\n" + "="*70)
-    print("M5 - NL2SQL Base Graph Test (Sandbox)")
+    print("M6 - NL2SQL Base Graph Test (RAG Enhancement)")
     print("="*70)
 
     for i, question in enumerate(test_questions, 1):
@@ -218,6 +250,12 @@ if __name__ == "__main__":
         print(f"\nFinal State Keys: {list(result.keys())}")
         print(f"Intent Parsed: {'✓' if result.get('intent') else '✗'}")
         print(f"Schema Loaded: {'✓' if result.get('schema') else '✗'}")
+        rag_evidence = result.get('rag_evidence', {})
+        print(f"RAG Evidence: {'✓' if rag_evidence else '✗'}")
+        if rag_evidence:
+            print(f"  Key Terms: {rag_evidence.get('key_terms', [])}")
+            print(f"  Terms: {len(rag_evidence.get('terms', []))}")
+            print(f"  QA Pairs: {len(rag_evidence.get('qa_pairs', []))}")
         print(f"SQL Generated: {'✓' if result.get('candidate_sql') else '✗'}")
         validation = result.get('validation', {})
         print(f"SQL Validated: {'✓' if validation.get('ok') else '✗'}")
@@ -234,5 +272,5 @@ if __name__ == "__main__":
             print(f"Execution Time: {exec_time:.1f}ms")
 
     print("\n" + "="*70)
-    print("M5 Test Complete!")
+    print("M6 Test Complete!")
     print("="*70)
