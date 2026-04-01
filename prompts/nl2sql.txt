@@ -22,6 +22,8 @@
 
 {rag_evidence}
 
+{join_info}
+
 **重要提示**：
 - 上面提供的相关术语和 SQL 模板仅供参考
 - 请根据实际数据库表结构和列名生成 SQL
@@ -110,8 +112,32 @@
 }}
 ```
 
+### 示例 9: 多表 JOIN 查询
+问题: 查询每个客户的订单总金额
+```json
+{{
+  "sql": "SELECT c.customer_id, c.name, SUM(o.total_amount) AS total_order_amount FROM customers c JOIN orders o ON c.customer_id = o.customer_id GROUP BY c.customer_id, c.name;",
+  "explanation": "通过 JOIN 连接 customers 和 orders 表，按客户分组统计订单总金额",
+  "confidence": 0.92
+}}
+```
+
+### 示例 10: 多表 JOIN 查询（三表关联）
+问题: 查询每个客户的订单详情，包括产品信息
+```json
+{{
+  "sql": "SELECT c.name AS customer_name, o.order_date, p.product_name, oi.quantity, oi.price FROM customers c JOIN orders o ON c.customer_id = o.customer_id JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id;",
+  "explanation": "通过 JOIN 连接 customers、orders、order_items 和 products 四个表，查询完整的订单详情",
+  "confidence": 0.90
+}}
+```
+
 ## 当前问题
 
 {question}
 
-请严格根据上面列出的表结构和列名生成 SQL。只使用上面列出的表和列名，不要使用不存在的表或列。
+**重要提示**：
+- 请严格根据上面列出的表结构和列名生成 SQL
+- 只使用上面列出的表和列名，不要使用不存在的表或列
+- 如果提供了 JOIN 信息，请务必使用 JOIN 语句连接相关表
+- 使用表别名可以提高 SQL 的可读性

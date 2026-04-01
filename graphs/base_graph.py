@@ -30,14 +30,7 @@ if sys.platform == 'win32':
     sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer, 'strict')
 
 try:
-    from graphs.state import NL2SQLState
-    from graphs.nodes import (
-        generate_sql_node, execute_sql_node, schema_loader_node,
-        validate_sql_node, critique_sql_node, should_retry,
-        rag_retrieval_node, clarify_intent_node,
-        generate_clarification_node, normalize_query_node,
-    )
-except ImportError:
+    # 首先尝试从相对路径导入（当 base_graph.py 在 graphs 目录中时）
     from state import NL2SQLState
     from nodes.generate_sql import generate_sql_node
     from nodes.execute_sql import execute_sql_node
@@ -48,6 +41,31 @@ except ImportError:
     from nodes.clarify_intent import clarify_intent_node
     from nodes.generate_clarification import generate_clarification_node
     from nodes.normalize_query import normalize_query_node
+    from nodes.analyze_relations import analyze_relations_node
+    from nodes.generate_join_path import generate_join_path_node
+except ImportError:
+    # 尝试从绝对路径导入（当 base_graph.py 不在 graphs 目录中时）
+    import sys
+    from pathlib import Path
+    
+    # 添加项目根目录到 Python 路径
+    project_root = Path(__file__).parent.parent
+    if str(project_root) not in sys.path:
+        sys.path.insert(0, str(project_root))
+    
+    # 再次尝试导入
+    from graphs.state import NL2SQLState
+    from graphs.nodes.generate_sql import generate_sql_node
+    from graphs.nodes.execute_sql import execute_sql_node
+    from graphs.nodes.schema_loader import schema_loader_node
+    from graphs.nodes.validate_sql import validate_sql_node, should_retry
+    from graphs.nodes.critique_sql import critique_sql_node
+    from graphs.nodes.rag_retrieval import rag_retrieval_node
+    from graphs.nodes.clarify_intent import clarify_intent_node
+    from graphs.nodes.generate_clarification import generate_clarification_node
+    from graphs.nodes.normalize_query import normalize_query_node
+    from graphs.nodes.analyze_relations import analyze_relations_node
+    from graphs.nodes.generate_join_path import generate_join_path_node
 
 
 def parse_intent_node(state: NL2SQLState) -> NL2SQLState:
@@ -142,7 +160,7 @@ def echo_node(state: NL2SQLState) -> NL2SQLState:
     return state
 
 
-def build_graph(enable_rag: bool = True, enable_dialog: bool = False) -> StateGraph:
+def build_graph(enable_rag: bool = True, enable_dialog: bool = False, enable_join: bool = True) -> StateGraph:
     """
     Build the base NL2SQL graph.
     M0: parse_intent -> echo
@@ -163,10 +181,14 @@ def build_graph(enable_rag: bool = True, enable_dialog: bool = False) -> StateGr
         -> [pass] execute_sql -> echo -> END
         -> [fail] critique_sql -> validate_sql (loop, max 3 retries)
         -> [needs_clarification] generate_clarification -> normalize_query -> generate_sql (dialog loop)
+    M8 (enable_join=True): parse_intent -> schema_loader -> analyze_relations -> generate_join_path -> generate_sql -> validate_sql
+        -> [pass] execute_sql -> echo -> END
+        -> [fail] critique_sql -> validate_sql (loop, max 3 retries)
     
     Args:
         enable_rag: Whether to enable RAG retrieval node (default: True)
         enable_dialog: Whether to enable multi-turn dialog (default: False)
+        enable_join: Whether to enable multi-table join (default: True)
     """
     workflow = StateGraph(NL2SQLState)
 
@@ -175,6 +197,8 @@ def build_graph(enable_rag: bool = True, enable_dialog: bool = False) -> StateGr
     workflow.add_node("clarify_intent", clarify_intent_node)
     workflow.add_node("generate_clarification", generate_clarification_node)
     workflow.add_node("normalize_query", normalize_query_node)
+    workflow.add_node("analyze_relations", analyze_relations_node)
+    workflow.add_node("generate_join_path", generate_join_path_node)
     workflow.add_node("rag_retrieval", rag_retrieval_node)
     workflow.add_node("generate_sql", generate_sql_node)
     workflow.add_node("validate_sql", validate_sql_node)
@@ -190,14 +214,34 @@ def build_graph(enable_rag: bool = True, enable_dialog: bool = False) -> StateGr
         workflow.add_edge("schema_loader", "clarify_intent")
         workflow.add_edge("clarify_intent", "generate_clarification")
         workflow.add_edge("generate_clarification", "normalize_query")
-        workflow.add_edge("normalize_query", "generate_sql")
-    else:
-        # M5/M6 模式：单轮对话
-        if enable_rag:
-            workflow.add_edge("schema_loader", "rag_retrieval")
-            workflow.add_edge("rag_retrieval", "generate_sql")
+        if enable_join:
+            # M8 + M7 模式：多轮对话 + 多表联结
+            workflow.add_edge("normalize_query", "analyze_relations")
+            workflow.add_edge("analyze_relations", "generate_join_path")
+            workflow.add_edge("generate_join_path", "generate_sql")
         else:
-            workflow.add_edge("schema_loader", "generate_sql")
+            # M7 模式：多轮对话
+            workflow.add_edge("normalize_query", "generate_sql")
+    else:
+        # M5/M6/M8 模式：单轮对话
+        if enable_join:
+            # M8 模式：多表联结
+            workflow.add_edge("schema_loader", "analyze_relations")
+            workflow.add_edge("analyze_relations", "generate_join_path")
+            if enable_rag:
+                # M8 + M6 模式：多表联结 + RAG
+                workflow.add_edge("generate_join_path", "rag_retrieval")
+                workflow.add_edge("rag_retrieval", "generate_sql")
+            else:
+                # M8 模式：多表联结
+                workflow.add_edge("generate_join_path", "generate_sql")
+        else:
+            # M5/M6 模式：单轮对话
+            if enable_rag:
+                workflow.add_edge("schema_loader", "rag_retrieval")
+                workflow.add_edge("rag_retrieval", "generate_sql")
+            else:
+                workflow.add_edge("schema_loader", "generate_sql")
     
     workflow.add_edge("generate_sql", "validate_sql")
     workflow.add_conditional_edges("validate_sql", should_retry, {
@@ -213,7 +257,7 @@ def build_graph(enable_rag: bool = True, enable_dialog: bool = False) -> StateGr
     return graph
 
 
-def run_query(question: str, session_id: str = None, enable_rag: bool = True, enable_dialog: bool = False) -> NL2SQLState:
+def run_query(question: str, session_id: str = None, enable_rag: bool = True, enable_dialog: bool = False, enable_join: bool = True) -> NL2SQLState:
     """
     Run a single query through the graph.
 
@@ -222,6 +266,7 @@ def run_query(question: str, session_id: str = None, enable_rag: bool = True, en
         session_id: Optional session identifier
         enable_rag: Whether to enable RAG retrieval (default: True)
         enable_dialog: Whether to enable multi-turn dialog (default: False)
+        enable_join: Whether to enable multi-table join (default: True)
 
     Returns:
         Final state after graph execution
@@ -229,7 +274,7 @@ def run_query(question: str, session_id: str = None, enable_rag: bool = True, en
     if session_id is None:
         session_id = str(uuid.uuid4())
 
-    graph = build_graph(enable_rag=enable_rag, enable_dialog=enable_dialog)
+    graph = build_graph(enable_rag=enable_rag, enable_dialog=enable_dialog, enable_join=enable_join)
 
     initial_state: NL2SQLState = {
         "question": question,
@@ -243,10 +288,36 @@ def run_query(question: str, session_id: str = None, enable_rag: bool = True, en
         "retry_count": 0,
         "execution_log": None,
         "rag_evidence": None,
+        "ambiguity_detection": None,
+        "question_classification": None,
+        "needs_clarification": False,
+        "clarification_question": None,
+        "clarification_type": None,
+        "clarification_response": None,
+        "normalized_question": None,
+        "extracted_intent": None,
+        "dialog_manager": None,
+        "dialog_round": 0,
+        "table_analysis": None,
+        "relations": None,
+        "relation_graph": None,
+        "join_path": None,
+        "table_aliases": None,
+        "join_statements": None,
+        "join_plan": None,
+        "multi_table_need": None
     }
     
     if enable_dialog:
-        mode_name = "M7 (Multi-turn Dialog)"
+        if enable_join:
+            mode_name = "M8 + M7 (Multi-table + Dialog)"
+        else:
+            mode_name = "M7 (Multi-turn Dialog)"
+    elif enable_join:
+        if enable_rag:
+            mode_name = "M8 + M6 (Multi-table + RAG)"
+        else:
+            mode_name = "M8 (Multi-table Join)"
     elif enable_rag:
         mode_name = "M6 (RAG Enhancement)"
     else:

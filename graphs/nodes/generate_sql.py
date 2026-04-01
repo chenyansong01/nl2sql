@@ -105,9 +105,10 @@ def generate_sql_node(state: NL2SQLState) -> NL2SQLState:
     M3: Dynamically injects database schema from state into the prompt.
     M6: Uses RAG retrieval to enhance prompt with industry terms and SQL templates.
     M7: Uses normalized question from multi-turn dialog to generate SQL.
+    M8: Uses multi-table join information to enhance SQL generation.
 
     Args:
-        state: Current state containing question, schema, rag_evidence, and normalized_question
+        state: Current state containing question, schema, rag_evidence, normalized_question, and join_path
 
     Returns:
         Updated state with candidate_sql field
@@ -116,6 +117,9 @@ def generate_sql_node(state: NL2SQLState) -> NL2SQLState:
     normalized_question = state.get("normalized_question", "")
     schema = state.get("schema", "")
     rag_evidence = state.get("rag_evidence", {})
+    join_path = state.get("join_path", {})
+    join_statements = state.get("join_statements", [])
+    table_aliases = state.get("table_aliases", {})
     
     # M7: 使用规范化的问题（如果存在）
     question_to_use = normalized_question if normalized_question else question
@@ -133,10 +137,28 @@ def generate_sql_node(state: NL2SQLState) -> NL2SQLState:
         except Exception as e:
             print(f"Warning: Failed to format RAG evidence: {e}")
 
-    # Format prompt with schema, RAG evidence, and question
+    # Build M8 join information section
+    join_section = ""
+    if join_path:
+        join_section = "\n## JOIN 信息\n"
+        if join_statements:
+            join_section += "### 推荐的 JOIN 语句:\n"
+            for stmt in join_statements:
+                join_section += f"- {stmt}\n"
+        if table_aliases:
+            join_section += "\n### 表别名:\n"
+            for table, alias in table_aliases.items():
+                join_section += f"- {table}: {alias}\n"
+        if join_path.get('main_table'):
+            join_section += f"\n### 主表: {join_path.get('main_table')}\n"
+        if join_path.get('optimized_order'):
+            join_section += f"\n### 推荐的表顺序: {', '.join(join_path.get('optimized_order', []))}\n"
+
+    # Format prompt with schema, RAG evidence, join information, and question
     prompt = prompt_template.format(
         schema=schema,
         rag_evidence=rag_section,
+        join_info=join_section,
         question=question_to_use
     )
 
@@ -152,6 +174,9 @@ def generate_sql_node(state: NL2SQLState) -> NL2SQLState:
     
     if rag_evidence:
         print(f"RAG Evidence: {len(rag_evidence.get('terms', []))} terms, {len(rag_evidence.get('qa_pairs', []))} QA pairs")
+    
+    if join_path:
+        print(f"JOIN Information: {len(join_statements)} join statements, {len(table_aliases)} table aliases")
 
     try:
         response = llm.invoke(prompt)

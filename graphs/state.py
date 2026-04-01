@@ -61,3 +61,13 @@ class NL2SQLState(TypedDict):
     extracted_intent: Optional[Dict[str, Any]]
     dialog_manager: Optional[Any]
     dialog_round: Optional[int]
+
+    # M8: Multi-table join
+    table_analysis: Optional[Dict[str, Any]]
+    relations: Optional[List[Dict[str, Any]]]
+    relation_graph: Optional[Dict[str, List[str]]]
+    join_path: Optional[Dict[str, Any]]
+    table_aliases: Optional[Dict[str, str]]
+    join_statements: Optional[List[str]]
+    join_plan: Optional[Dict[str, Any]]
+    multi_table_need: Optional[bool]

@@ -1,4 +1,4 @@
-# M0-M7: 项目脚手架、提示词工程、数据库操作、Schema 感知、SQL 校验与执行安全、RAG 行业黑话理解、多轮对话与澄清
+# M0-M8: 项目脚手架、提示词工程、数据库操作、Schema 感知、SQL 校验与执行安全、RAG 行业黑话理解、多轮对话与澄清、多表联结与少样本模板
 
 ## 模块目标
 - **M0**: 构建最小可运行 LangGraph 程序,具备基础输入输出与配置读取能力
@@ -9,6 +9,7 @@
 - **M5**: 执行安全与沙箱,多层安全防护 + 只读连接 + 执行日志
 - **M6**: RAG 行业黑话理解,构建行业术语映射表与 QA 对应集,向量化存入 FAISS,在生成 SQL 前检索关联模板增强提示词
 - **M7**: 多轮对话与澄清,识别模糊问题并主动向用户澄清,提升 SQL 生成的准确性
+- **M8**: 多表联结与少样本模板,智能检测多表需求,生成最优 JOIN 路径,提供增强 Few-shot 模板
 
 ## 关键功能点
 - ✅ 构建基础 State 结构
@@ -42,16 +43,21 @@
 - ✅ 实现多轮对话状态管理 (M7: DialogManager 对话历史和轮次管理)
 - ✅ 实现问题规范化节点 (M7: 合并原始问题和澄清响应)
 - ✅ 集成 M7 节点到 LangGraph 工作流 (多轮对话支持)
+- ✅ 实现数据库关系分析节点 (M8: 解析表结构、提取关系、构建关系图)
+- ✅ 实现 JOIN 路径生成节点 (M8: BFS 最短路径、主表识别、联结顺序优化)
+- ✅ 实现增强 Few-shot 模板 (M8: 6 个多表 JOIN 示例、表别名规范、联结类型指导)
+- ✅ 实现智能 JOIN 优化 (M8: 多表需求检测、实体提取、表建议生成、联结计划构建)
+- ✅ 集成 M8 节点到 LangGraph 工作流 (多表联结支持)
 
 ## 项目结构
 ```
 rookie-nl2sql/
 ├── graphs/
-│   ├── state.py              # State 定义 (M4: +validation/retry_count, M5: +execution_log, M6: +rag_evidence, M7: +dialog相关字段)
-│   ├── base_graph.py         # 基础图实现 (M4: +validate/critique, M5: +sandbox, M6: +rag_retrieval, M7: +dialog)
+│   ├── state.py              # State 定义 (M4: +validation/retry_count, M5: +execution_log, M6: +rag_evidence, M7: +dialog相关字段, M8: +join相关字段)
+│   ├── base_graph.py         # 基础图实现 (M4: +validate/critique, M5: +sandbox, M6: +rag_retrieval, M7: +dialog, M8: +join)
 │   └── nodes/
 │       ├── __init__.py
-│       ├── generate_sql.py   # M1: SQL 生成节点 (M3: 动态 Schema, M6: RAG 增强, M7: 使用规范化问题)
+│       ├── generate_sql.py   # M1: SQL 生成节点 (M3: 动态 Schema, M6: RAG 增强, M7: 使用规范化问题, M8: 利用 JOIN 信息)
 │       ├── execute_sql.py    # M2: SQL 执行节点 (M5: 沙箱执行 + 日志)
 │       ├── schema_loader.py  # M3: Schema 加载节点
 │       ├── validate_sql.py   # M4: SQL 校验节点 (语法/Schema/安全 + 条件路由)
@@ -59,7 +65,9 @@ rookie-nl2sql/
 │       ├── rag_retrieval.py # M6: RAG 检索节点 (行业术语 + SQL 模板)
 │       ├── clarify_intent.py # M7: 模糊问题识别节点
 │       ├── generate_clarification.py # M7: 智能澄清问题生成节点
-│       └── normalize_query.py # M7: 问题规范化节点
+│       ├── normalize_query.py # M7: 问题规范化节点
+│       ├── analyze_relations.py # M8: 数据库关系分析节点
+│       └── generate_join_path.py # M8: JOIN 路径生成节点
 ├── tools/
 │   ├── __init__.py
 │   ├── db.py                 # M2: 数据库工具函数 (M3: Schema 抽取)
@@ -69,9 +77,11 @@ rookie-nl2sql/
 │   ├── vector_store.py       # M6: FAISS 向量存储 (术语/QA 对索引)
 │   ├── rag_retriever.py     # M6: RAG 检索器 (术语/QA 检索 + 格式化)
 │   ├── init_vector_store.py  # M6: 向量存储初始化脚本
-│   └── dialog_manager.py   # M7: 对话管理器
+│   ├── dialog_manager.py   # M7: 对话管理器
+│   ├── fewshot_templates.py # M8: 增强 Few-shot 模板
+│   └── join_optimizer.py    # M8: 智能 JOIN 优化
 ├── prompts/
-│   ├── nl2sql.txt            # M1/M3/M6: NL2SQL 提示词模板 (动态 Schema + RAG 证据)
+│   ├── nl2sql.txt            # M1/M3/M6/M8: NL2SQL 提示词模板 (动态 Schema + RAG 证据 + JOIN 信息)
 │   └── critique.txt          # M4: SQL 修复提示词模板
 ├── configs/
 │   ├── config.py             # 配置加载器
@@ -94,6 +104,7 @@ rookie-nl2sql/
 │   ├── test_m5_acceptance.py # M5 验收测试 (8 Part, 38 测试点)
 │   ├── test_m6_acceptance.py # M6 验收测试 (6 Part, 完整 RAG 流程)
 │   ├── test_m7_acceptance.py # M7 验收测试 (5 Part, 完整对话流程)
+│   ├── test_m8_acceptance.py # M8 验收测试 (5 Part, 多表联结流程)
 │   └── compare_m5_m6_with_db.py # M5 vs M6 对比测试 (真实数据库执行)
 ├── docs/
 │   └── modules/
@@ -103,7 +114,9 @@ rookie-nl2sql/
 │       ├── m3/               # M3 模块文档
 │       ├── m4/               # M4 模块文档
 │       ├── m5/               # M5 模块文档
-│       └── m6/               # M6 模块文档
+│       ├── m6/               # M6 模块文档
+│       ├── m7/               # M7 模块文档
+│       └── m8/               # M8 模块文档
 ├── .env.example              # 环境变量模板
 ├── requirements.txt          # 依赖清单
 └── README.md                # 项目说明
@@ -170,6 +183,7 @@ python tests/test_m4_acceptance.py
 python tests/test_m5_acceptance.py
 python tests/test_m6_acceptance.py
 python tests/test_m7_acceptance.py
+python tests/test_m8_acceptance.py
 
 # 初始化 RAG 向量存储 (M6 首次运行前必须执行)
 python tools/init_vector_store.py
@@ -179,6 +193,9 @@ python tests/compare_m5_m6_with_db.py
 
 # 运行 M7 多轮对话测试
 python graphs/base_graph.py --enable-dialog
+
+# 运行 M8 多表联结测试
+python graphs/base_graph.py --enable-join
 ```
 
 ## 验收标准
@@ -206,6 +223,9 @@ python graphs/base_graph.py --enable-dialog
 
 ### M7 验收标准
 模糊问题识别准确率 ≥ 80%，澄清准确率 ≥ 80%，多轮对话成功率 ≥ 75%，模糊度降低 ≥ 30%。
+
+### M8 验收标准
+多表需求检测准确率 ≥ 80%，JOIN 路径生成正确性 ≥ 75%，表别名使用规范性，外键关系正确性 ≥ 90%，多表用例执行准确率 ≥ 70%。
 
 ### 预期输出示例 (M5)
 ```
@@ -286,13 +306,36 @@ class NL2SQLState(TypedDict):
     retry_count: Optional[int]       # M4: 自修复重试计数
     execution_log: Optional[Dict]    # M5: SQL 执行日志
     rag_evidence: Optional[Dict]     # M6: RAG 检索证据 (术语 + QA 对)
+    ambiguity_detection: Optional[Dict]  # M7: 模糊问题检测结果
+    question_classification: Optional[Dict]  # M7: 问题分类结果
+    needs_clarification: Optional[bool]  # M7: 是否需要澄清
+    clarification_question: Optional[str]  # M7: 澄清问题
+    clarification_type: Optional[str]  # M7: 澄清类型
+    clarification_response: Optional[str]  # M7: 澄清响应
+    normalized_question: Optional[str]  # M7: 规范化问题
+    extracted_intent: Optional[Dict]  # M7: 提取的意图
+    dialog_manager: Optional[Dict]  # M7: 对话管理器状态
+    dialog_round: Optional[int]  # M7: 对话轮次
+    table_analysis: Optional[Dict]  # M8: 表分析结果
+    relations: Optional[List[Dict]]  # M8: 表间关系
+    relation_graph: Optional[Dict]  # M8: 关系图谱
+    join_path: Optional[Dict]  # M8: JOIN 路径
+    table_aliases: Optional[Dict]  # M8: 表别名
+    join_statements: Optional[List[str]]  # M8: JOIN 语句
+    join_plan: Optional[Dict]  # M8: JOIN 计划
+    multi_table_need: Optional[bool]  # M8: 是否需要多表
 ```
 
 ### 图节点 (`graphs/base_graph.py`)
 - **parse_intent_node**: 解析用户意图,提取基础信息
 - **schema_loader_node** (M3): 从数据库动态抽取 Schema
 - **rag_retrieval_node** (M6): 检索相关行业术语和 SQL 模板,增强提示词
-- **generate_sql_node** (M1): 使用 LLM 和提示词工程生成 SQL (M3: 动态 Schema 注入, M6: RAG 增强)
+- **clarify_intent_node** (M7): 识别模糊问题并判断是否需要澄清
+- **generate_clarification_node** (M7): 生成针对性澄清问题
+- **normalize_query_node** (M7): 合并原始问题和澄清响应,生成规范化问题
+- **analyze_relations_node** (M8): 分析数据库表间关系,构建关系图谱
+- **generate_join_path_node** (M8): 生成最优 JOIN 路径,包括主表识别和联结顺序优化
+- **generate_sql_node** (M1): 使用 LLM 和提示词工程生成 SQL (M3: 动态 Schema 注入, M6: RAG 增强, M7: 使用规范化问题, M8: 利用 JOIN 信息)
 - **validate_sql_node** (M4): 三层 SQL 校验 (语法/Schema/安全) + 条件路由
 - **critique_sql_node** (M4): LLM Critique 自修复错误 SQL
 - **execute_sql_node** (M2/M5): 通过沙箱执行 SQL 并返回查询结果
@@ -380,8 +423,8 @@ security:
 
 ## 下一步
 - ✅ **M6 (06-rag-domain-qa)**: RAG 行业黑话与 QA-SQL 检索 (已完成)
-- **M7 (07-dialog-clarify)**: 多轮澄清与意图消歧
-- **M8 (08-join-fewshot)**: 多表联结与少样本模板
+- ✅ **M7 (07-dialog-clarify)**: 多轮澄清与意图消歧 (已完成)
+- ✅ **M8 (08-join-fewshot)**: 多表联结与少样本模板 (已完成)
 - **M9 (09-answer-builder)**: 结果解释与自然语言回答
 - **M10 (10-eval-benchmark)**: 系统评测框架
 - **M11 (11-observability)**: 系统观测与日志

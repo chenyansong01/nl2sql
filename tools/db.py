@@ -254,6 +254,34 @@ def get_table_schema(table_name: str) -> Optional[Dict[str, Any]]:
     return {"table_name": table_name, "columns": col_info}
 
 
+def get_table_foreign_keys(table_name: str) -> List[Dict[str, Any]]:
+    """Get foreign key information for a specific table."""
+    db_path = _get_db_path()
+    _ensure_db_exists(db_path)
+
+    conn = sqlite3.connect(db_path)
+    cursor = conn.cursor()
+
+    cursor.execute(f"PRAGMA foreign_key_list({table_name})")
+    fks = cursor.fetchall()
+
+    fk_info = []
+    for fk in fks:
+        fk_info.append({
+            "id": fk[0],
+            "seq": fk[1],
+            "table": fk[2],
+            "from": fk[3],
+            "to": fk[4],
+            "on_update": fk[5],
+            "on_delete": fk[6],
+            "match": fk[7]
+        })
+
+    conn.close()
+    return fk_info
+
+
 def get_full_schema() -> str:
     """
     Extract full database schema as a formatted string for LLM prompt injection.
@@ -272,12 +300,21 @@ def get_full_schema() -> str:
         schema = get_table_schema(table)
         if schema is None:
             continue
+        
+        # Get foreign keys for this table
+        foreign_keys = get_table_foreign_keys(table)
+        fk_map = {fk['from']: fk for fk in foreign_keys}
+        
         lines.append(f"### {table} 表")
         lines.append("| 列名 | 类型 | 说明 |")
         lines.append("|------|------|------|")
         for col in schema["columns"]:
             pk = " (主键)" if col["primary_key"] else ""
-            lines.append(f"| {col['name']} | {col['type']}{pk} | |")
+            fk_info = ""
+            if col['name'] in fk_map:
+                fk = fk_map[col['name']]
+                fk_info = f" (外键，关联 {fk['table']}.{fk['to']})"
+            lines.append(f"| {col['name']} | {col['type']}{pk}{fk_info} | |")
         lines.append("")
 
     return "\n".join(lines)
