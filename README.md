@@ -673,7 +673,7 @@ TraceID 机制正常工作，结构化日志格式正确，会话回放功能正
 
 ### M12 验收标准
 
-RESTful API 端点完整，Pydantic 数据验证正常，Swagger/ReDoc 文档可用，前端界面功能完整，M11 可观测性集成正常，验收测试通过率 100%。
+RESTful API 端点完整，Pydantic 数据验证正常，前端界面功能完整，M11 可观测性集成正常，验收测试通过率 100%。
 
 ### 预期输出示例 (M5)
 
@@ -775,6 +775,82 @@ class NL2SQLState(TypedDict):
     join_plan: Optional[Dict]  # M8: JOIN 计划
     multi_table_need: Optional[bool]  # M8: 是否需要多表
 ```
+
+### 图结构 (`graphs/base_graph.py`)
+
+系统支持多种模式组合，通过 `enable_rag`、`enable_dialog`、`enable_join` 参数控制：
+
+#### 完整模式 (默认: M8 + M7 + M6)
+
+```
+用户问题
+    ↓
+parse_intent (意图解析)
+    ↓
+schema_loader (加载 Schema)
+    ↓
+clarify_intent (检测模糊性) ← M7 多轮对话
+    ↓
+generate_clarification (生成澄清问题)
+    ↓
+normalize_query (规范化问题)
+    ↓
+analyze_relations (分析表关系) ← M8 多表联结
+    ↓
+generate_join_path (生成 JOIN 路径)
+    ↓
+rag_retrieval (RAG 检索增强) ← M6 行业术语
+    ↓
+generate_sql (生成 SQL)
+    ↓
+validate_sql (校验 SQL)
+    ↓
+┌─────────────────────────────┐
+│ 校验通过?                    │
+│  是 → execute_sql           │
+│  否 → critique_sql (修复)   │
+│       ↓                     │
+│       validate_sql (重新校验)│
+└─────────────────────────────┘
+    ↓
+answer_builder (生成自然语言回答)
+    ↓
+evaluate (评估结果)
+    ↓
+返回结果
+```
+
+#### 模式组合
+
+| 模式 | enable_rag | enable_dialog | enable_join | 说明 |
+|------|------------|---------------|-------------|------|
+| M5 (基础) | false | false | false | 基础 SQL 生成 |
+| M6 (RAG) | true | false | false | 行业术语增强 |
+| M7 (多轮对话) | false | true | false | 模糊问题澄清 |
+| M8 (多表联结) | false | false | true | 多表 JOIN 优化 |
+| M6+M7 | true | true | false | RAG + 多轮对话 |
+| M6+M8 | true | false | true | RAG + 多表联结 |
+| M7+M8 | false | true | true | 多轮对话 + 多表联结 |
+| **完整模式** | true | true | true | 全功能开启 |
+
+#### 节点说明
+
+| 节点 | 模块 | 功能 |
+|------|------|------|
+| parse_intent | M0 | 解析用户意图 |
+| schema_loader | M3 | 动态加载数据库 Schema |
+| clarify_intent | M7 | 检测问题模糊性 |
+| generate_clarification | M7 | 生成澄清问题 |
+| normalize_query | M7 | 规范化问题 |
+| analyze_relations | M8 | 分析表间关系 |
+| generate_join_path | M8 | 生成最优 JOIN 路径 |
+| rag_retrieval | M6 | RAG 检索增强 |
+| generate_sql | M1 | LLM 生成 SQL |
+| validate_sql | M4 | SQL 语法/Schema/安全校验 |
+| critique_sql | M4 | LLM 自修复错误 SQL |
+| execute_sql | M2/M5 | 沙箱执行 SQL |
+| answer_builder | M9 | 生成自然语言回答 |
+| evaluate | M10 | 评估查询结果 |
 
 ### 图节点 (`graphs/base_graph.py`)
 
