@@ -1,0 +1,103 @@
+# =============================================================================
+# M13: Docker Compose - Initialization Environment
+# Usage: docker-compose -f docker/docker-compose.init.yaml up --build
+# =============================================================================
+
+version: '3.8'
+
+services:
+  # ---------------------------------------------------------------------------
+  # Data Initialization Service
+  # ---------------------------------------------------------------------------
+  init-data:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: init
+    container_name: nl2sql-init
+    environment:
+      - ENVIRONMENT=init
+      - LOG_LEVEL=INFO
+      - LLM_PROVIDER=${LLM_PROVIDER:-deepseek}
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - QWEN_API_KEY=${QWEN_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-local}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-BAAI/bge-small-zh-v1.5}
+    volumes:
+      - nl2sql-data:/app/data
+      - nl2sql-logs:/app/logs
+    networks:
+      - nl2sql-network
+
+  # ---------------------------------------------------------------------------
+  # RAG Vector Store Initialization
+  # ---------------------------------------------------------------------------
+  init-rag:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: init
+    container_name: nl2sql-init-rag
+    environment:
+      - ENVIRONMENT=init
+      - LOG_LEVEL=INFO
+      - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-local}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-BAAI/bge-small-zh-v1.5}
+    volumes:
+      - nl2sql-data:/app/data
+      - nl2sql-logs:/app/logs
+    networks:
+      - nl2sql-network
+    command: ["python", "tools/init_vector_store.py"]
+    depends_on:
+      init-data:
+        condition: service_completed_successfully
+
+  # ---------------------------------------------------------------------------
+  # Verification Service
+  # ---------------------------------------------------------------------------
+  verify:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: init
+    container_name: nl2sql-verify
+    environment:
+      - ENVIRONMENT=init
+      - LOG_LEVEL=INFO
+    volumes:
+      - nl2sql-data:/app/data
+      - nl2sql-logs:/app/logs
+    networks:
+      - nl2sql-network
+    command: >
+      sh -c "
+        echo '=== Verification Started ===' &&
+        echo 'Checking database...' &&
+        test -f /app/data/chinook.db && echo '✓ Database exists' || echo '✗ Database missing' &&
+        echo 'Checking RAG indexes...' &&
+        test -f /app/data/jargon_vectors_terms.index && echo '✓ Terms index exists' || echo '✗ Terms index missing' &&
+        test -f /app/data/jargon_vectors_qa.index && echo '✓ QA index exists' || echo '✗ QA index missing' &&
+        echo '=== Verification Complete ==='
+      "
+    depends_on:
+      init-rag:
+        condition: service_completed_successfully
+
+# -----------------------------------------------------------------------------
+# Networks
+# -----------------------------------------------------------------------------
+networks:
+  nl2sql-network:
+    driver: bridge
+    name: nl2sql-network-init
+
+# -----------------------------------------------------------------------------
+# Volumes
+# -----------------------------------------------------------------------------
+volumes:
+  nl2sql-data:
+    name: nl2sql-data-init
+  nl2sql-logs:
+    name: nl2sql-logs-init

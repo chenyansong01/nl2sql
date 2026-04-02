@@ -1,4 +1,4 @@
-# M0-M12: 项目脚手架、提示词工程、数据库操作、Schema 感知、SQL 校验与执行安全、RAG 行业黑话理解、多轮对话与澄清、多表联结与少样本模板、自然语言答案生成、评测框架、可观测性、Web API 与前端
+# M0-M13: 项目脚手架、提示词工程、数据库操作、Schema 感知、SQL 校验与执行安全、RAG 行业黑话理解、多轮对话与澄清、多表联结与少样本模板、自然语言答案生成、评测框架、可观测性、Web API 与前端、部署与配置
 
 ## 模块目标
 
@@ -15,6 +15,7 @@
 - **M10**: 评测框架，实现标准化测试、性能评估和详细报告生成
 - **M11**: 可观测性，实现结构化日志、链路追踪、失败回放和性能分析
 - **M12**: Web API 与前端，提供 RESTful API 后端和 Streamlit 交互式前端界面
+- **M13**: 部署与配置，实现 Docker 容器化、多环境配置、一键部署自动化、数据自动导入和生产级安全设置
 
 ## 关键功能点
 
@@ -67,6 +68,12 @@
 - ✅ 实现 Streamlit 前端界面 (M12: 查询界面、历史管理、实时监控)
 - ✅ 集成 M11 可观测性 (M12: TraceID 支持、性能指标、错误分析)
 - ✅ 实现 API 文档与测试 (M12: Swagger/ReDoc、验收测试)
+- ✅ 实现多阶段 Dockerfile (M13: base/development/production/init)
+- ✅ 实现 Docker Compose 多环境配置 (M13: dev/prod/init)
+- ✅ 实现一键部署脚本 (M13: deploy.sh)
+- ✅ 实现数据自动初始化 (M13: init_data.py)
+- ✅ 实现 Nginx 反向代理配置 (M13: 生产环境)
+- ✅ 实现 Prometheus 监控配置 (M13: 可观测性)
 
 ## 项目结构
 
@@ -969,7 +976,7 @@ security:
 - ✅ **M10 (10-eval-benchmark)**: 系统评测框架 (已完成)
 - ✅ **M11 (11-observability)**: 系统观测与日志 (已完成)
 - ✅ **M12 (12-api-ui)**: Web API 与前端界面 (已完成)
-- **M13 (13-deploy)**: 部署与配置
+- ✅ **M13 (13-deploy)**: 部署与配置 (已完成)
 
 ## 实践任务
 
@@ -1064,6 +1071,15 @@ A: 需要初始化 RAG 向量存储：`python tools/init_vector_store.py`
 **Q: 查询执行时间过长?**
 A: 系统已内置缓存机制，相同问题重复查询会从缓存返回。查看缓存状态：`curl http://localhost:8000/api/v1/cache/stats`
 
+**Q: M13 如何一键部署?**
+A: 运行 `./deploy/deploy.sh dev` 启动开发环境，或 `python start_m13_demo.py` 启动完整 Demo。
+
+**Q: M13 Docker 构建失败?**
+A: 尝试清理 Docker 缓存：`docker system prune -a && docker builder prune`，然后重新构建。
+
+**Q: M13 如何切换生产环境?**
+A: 运行 `./deploy/deploy.sh prod` 启动生产环境，使用 Nginx 反向代理和资源限制。
+
 ## 技术栈
 
 - **LangGraph**: 状态图编排框架
@@ -1077,6 +1093,10 @@ A: 系统已内置缓存机制，相同问题重复查询会从缓存返回。�
 - **Streamlit**: 交互式 Web 应用框架 (M12)
 - **Pydantic**: 数据验证模型 (M12)
 - **Plotly**: 交互式数据可视化 (M12)
+- **Docker**: 容器化部署 (M13)
+- **Docker Compose**: 服务编排 (M13)
+- **Nginx**: 反向代理 (M13)
+- **Prometheus**: 监控指标 (M13)
 
 ## 许可证
 
