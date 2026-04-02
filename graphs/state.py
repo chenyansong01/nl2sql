@@ -75,3 +75,6 @@ class NL2SQLState(TypedDict):
     # M9: Answer generation
     answer: Optional[Dict[str, Any]]
     answered_at: Optional[str]
+
+    # M10: Evaluation
+    evaluation: Optional[Dict[str, Any]]

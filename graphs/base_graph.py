@@ -44,6 +44,7 @@ try:
     from nodes.analyze_relations import analyze_relations_node
     from nodes.generate_join_path import generate_join_path_node
     from nodes.answer_builder import answer_builder_node
+    from nodes.evaluate_node import evaluate_node
 except ImportError:
     # 尝试从绝对路径导入（当 base_graph.py 不在 graphs 目录中时）
     import sys
@@ -68,6 +69,7 @@ except ImportError:
     from graphs.nodes.analyze_relations import analyze_relations_node
     from graphs.nodes.generate_join_path import generate_join_path_node
     from graphs.nodes.answer_builder import answer_builder_node
+    from graphs.nodes.evaluate_node import evaluate_node
 
 
 def parse_intent_node(state: NL2SQLState) -> NL2SQLState:
@@ -184,6 +186,24 @@ def echo_node(state: NL2SQLState) -> NL2SQLState:
         
         print(f"\nSummary: {answer.get('summary', 'N/A')[:200]}...")
         print(f"Answered At: {state.get('answered_at', 'N/A')}")
+    
+    evaluation = state.get('evaluation')
+    if evaluation:
+        print(f"\n=== Evaluation (M10) ===")
+        if 'overall_score' in evaluation:
+            print(f"Overall Score: {evaluation.get('overall_score', 0):.1%}")
+        else:
+            print(f"Score: {evaluation.get('score', 0):.1%}")
+        print(f"SQL Valid: {evaluation.get('sql_ok', evaluation.get('sql_valid', 'N/A'))}")
+        print(f"SQL Executable: {evaluation.get('exec_ok', evaluation.get('sql_executable', 'N/A'))}")
+        print(f"Has Results: {evaluation.get('has_results', 'N/A')}")
+        print(f"Answer Generated: {evaluation.get('has_answer', evaluation.get('answer_generated', 'N/A'))}")
+        
+        if 'stage_success' in evaluation:
+            print(f"\nStage Success:")
+            for stage, success in evaluation.get('stage_success', {}).items():
+                status = '✅' if success else '❌'
+                print(f"  {stage}: {status}")
 
     print(f"Timestamp: {state.get('timestamp')}")
     print(f"\n{'='*50}\n")
@@ -236,6 +256,7 @@ def build_graph(enable_rag: bool = True, enable_dialog: bool = False, enable_joi
     workflow.add_node("critique_sql", critique_sql_node)
     workflow.add_node("execute_sql", execute_sql_node)
     workflow.add_node("answer_builder", answer_builder_node)
+    workflow.add_node("evaluate", evaluate_node)
     workflow.add_node("echo", echo_node)
 
     workflow.set_entry_point("parse_intent")
@@ -282,7 +303,8 @@ def build_graph(enable_rag: bool = True, enable_dialog: bool = False, enable_joi
     })
     workflow.add_edge("critique_sql", "validate_sql")
     workflow.add_edge("execute_sql", "answer_builder")
-    workflow.add_edge("answer_builder", "echo")
+    workflow.add_edge("answer_builder", "evaluate")
+    workflow.add_edge("evaluate", "echo")
     workflow.add_edge("echo", END)
 
     graph = workflow.compile()
@@ -340,7 +362,8 @@ def run_query(question: str, session_id: str = None, enable_rag: bool = True, en
         "join_plan": None,
         "multi_table_need": None,
         "answer": None,
-        "answered_at": None
+        "answered_at": None,
+        "evaluation": None
     }
     
     if enable_dialog:

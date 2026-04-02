@@ -203,6 +203,8 @@ python tests/test_m5_acceptance.py
 python tests/test_m6_acceptance.py
 python tests/test_m7_acceptance.py
 python tests/test_m8_acceptance.py
+python tests/test_m9_acceptance.py
+python tests/test_m10_acceptance.py
 
 # 初始化 RAG 向量存储 (M6 首次运行前必须执行)
 python tools/init_vector_store.py
@@ -211,10 +213,15 @@ python tools/init_vector_store.py
 python tests/compare_m5_m6_with_db.py
 
 # 运行 M7 多轮对话测试
-python graphs/base_graph.py --enable-dialog
+python graphs/base_graph.py
 
 # 运行 M8 多表联结测试
-python graphs/base_graph.py --enable-join
+python graphs/base_graph.py
+
+# M10: 评测框架
+python eval/runner.py
+python eval/runner.py --limit 10  # 限制测试用例数量
+python eval/report_generator.py --input eval/results_*.json  # 生成 HTML 报告
 ```
 
 ## 验收标准
