@@ -1,0 +1,120 @@
+{
+  "timestamp": "2026-04-02T12:41:14.053226",
+  "total_cases": 3,
+  "metrics": {
+    "sql_exact_match": 1.0,
+    "execution_accuracy": 1.0,
+    "result_accuracy": 1.0,
+    "table_accuracy": 1.0,
+    "avg_execution_time": 9.345381816228231
+  },
+  "stage_success": {
+    "schema_ingested": 1.0,
+    "rag_enriched": 1.0,
+    "dialog_clarified": 1.0,
+    "join_optimized": 1.0,
+    "sql_validated": 1.0,
+    "security_passed": 1.0,
+    "sql_executed": 1.0,
+    "answer_generated": 1.0
+  },
+  "category_stats": {
+    "simple_select": {
+      "total": 2,
+      "success": 2
+    },
+    "aggregation": {
+      "total": 1,
+      "success": 1
+    }
+  },
+  "difficulty_stats": {
+    "easy": {
+      "total": 3,
+      "success": 3,
+      "success_rate": 1.0,
+      "avg_time": 9.345381816228231
+    },
+    "medium": {
+      "total": 0,
+      "success": 0,
+      "avg_time": 0.0
+    },
+    "hard": {
+      "total": 0,
+      "success": 0,
+      "avg_time": 0.0
+    }
+  },
+  "results": [
+    {
+      "question": "查询所有用户的姓名",
+      "expected_sql": "SELECT name FROM users",
+      "candidate_sql": "SELECT name FROM users;",
+      "category": "simple_select",
+      "difficulty": "easy",
+      "sql_exact_match": true,
+      "table_match": 1.0,
+      "execution_ok": true,
+      "answer_generated": true,
+      "execution_time": 8.342891216278076,
+      "stage_success": {
+        "schema_ingested": true,
+        "rag_enriched": true,
+        "dialog_clarified": true,
+        "join_optimized": true,
+        "sql_validated": true,
+        "security_passed": true,
+        "sql_executed": true,
+        "answer_generated": true
+      },
+      "error": null
+    },
+    {
+      "question": "统计用户总数",
+      "expected_sql": "SELECT COUNT(*) FROM users",
+      "candidate_sql": "SELECT COUNT(*) FROM users;",
+      "category": "aggregation",
+      "difficulty": "easy",
+      "sql_exact_match": true,
+      "table_match": 1.0,
+      "execution_ok": true,
+      "answer_generated": true,
+      "execution_time": 8.091416120529175,
+      "stage_success": {
+        "schema_ingested": true,
+        "rag_enriched": true,
+        "dialog_clarified": true,
+        "join_optimized": true,
+        "sql_validated": true,
+        "security_passed": true,
+        "sql_executed": true,
+        "answer_generated": true
+      },
+      "error": null
+    },
+    {
+      "question": "查询所有产品的名称和价格",
+      "expected_sql": "SELECT product_name, price FROM products",
+      "candidate_sql": "SELECT product_name, price FROM products;",
+      "category": "simple_select",
+      "difficulty": "easy",
+      "sql_exact_match": true,
+      "table_match": 1.0,
+      "execution_ok": true,
+      "answer_generated": true,
+      "execution_time": 11.601838111877441,
+      "stage_success": {
+        "schema_ingested": true,
+        "rag_enriched": true,
+        "dialog_clarified": true,
+        "join_optimized": true,
+        "sql_validated": true,
+        "security_passed": true,
+        "sql_executed": true,
+        "answer_generated": true
+      },
+      "error": null
+    }
+  ]
+}

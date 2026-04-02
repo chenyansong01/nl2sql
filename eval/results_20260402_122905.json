@@ -1,0 +1,120 @@
+{
+  "timestamp": "2026-04-02T12:29:05.712554",
+  "total_cases": 3,
+  "metrics": {
+    "sql_exact_match": 0.0,
+    "execution_accuracy": 0.0,
+    "result_accuracy": 0.0,
+    "table_accuracy": 0.0,
+    "avg_execution_time": 0.0014876524607340496
+  },
+  "stage_success": {
+    "schema_ingested": 0.0,
+    "rag_enriched": 0.0,
+    "dialog_clarified": 0.0,
+    "join_optimized": 0.0,
+    "sql_validated": 0.0,
+    "security_passed": 0.0,
+    "sql_executed": 0.0,
+    "answer_generated": 0.0
+  },
+  "category_stats": {
+    "simple_select": {
+      "total": 2,
+      "success": 0
+    },
+    "aggregation": {
+      "total": 1,
+      "success": 0
+    }
+  },
+  "difficulty_stats": {
+    "easy": {
+      "total": 3,
+      "success": 0,
+      "success_rate": 0.0,
+      "avg_time": 0.0014876524607340496
+    },
+    "medium": {
+      "total": 0,
+      "success": 0,
+      "avg_time": 0.0
+    },
+    "hard": {
+      "total": 0,
+      "success": 0,
+      "avg_time": 0.0
+    }
+  },
+  "results": [
+    {
+      "question": "查询所有用户的姓名",
+      "expected_sql": "SELECT name FROM users",
+      "candidate_sql": "",
+      "category": "simple_select",
+      "difficulty": "easy",
+      "sql_exact_match": false,
+      "table_match": 0.0,
+      "execution_ok": false,
+      "answer_generated": false,
+      "execution_time": 0.0017192363739013672,
+      "stage_success": {
+        "schema_ingested": false,
+        "rag_enriched": false,
+        "dialog_clarified": false,
+        "join_optimized": false,
+        "sql_validated": false,
+        "security_passed": false,
+        "sql_executed": false,
+        "answer_generated": false
+      },
+      "error": "name 'evaluate_performance_node' is not defined"
+    },
+    {
+      "question": "统计用户总数",
+      "expected_sql": "SELECT COUNT(*) FROM users",
+      "candidate_sql": "",
+      "category": "aggregation",
+      "difficulty": "easy",
+      "sql_exact_match": false,
+      "table_match": 0.0,
+      "execution_ok": false,
+      "answer_generated": false,
+      "execution_time": 0.0013957023620605469,
+      "stage_success": {
+        "schema_ingested": false,
+        "rag_enriched": false,
+        "dialog_clarified": false,
+        "join_optimized": false,
+        "sql_validated": false,
+        "security_passed": false,
+        "sql_executed": false,
+        "answer_generated": false
+      },
+      "error": "name 'evaluate_performance_node' is not defined"
+    },
+    {
+      "question": "查询所有产品的名称和价格",
+      "expected_sql": "SELECT product_name, price FROM products",
+      "candidate_sql": "",
+      "category": "simple_select",
+      "difficulty": "easy",
+      "sql_exact_match": false,
+      "table_match": 0.0,
+      "execution_ok": false,
+      "answer_generated": false,
+      "execution_time": 0.0013480186462402344,
+      "stage_success": {
+        "schema_ingested": false,
+        "rag_enriched": false,
+        "dialog_clarified": false,
+        "join_optimized": false,
+        "sql_validated": false,
+        "security_passed": false,
+        "sql_executed": false,
+        "answer_generated": false
+      },
+      "error": "name 'evaluate_performance_node' is not defined"
+    }
+  ]
+}
