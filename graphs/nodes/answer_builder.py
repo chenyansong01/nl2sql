@@ -114,6 +114,9 @@ def answer_builder_node(state: NL2SQLState) -> NL2SQLState:
     
     answered_at = datetime.now().isoformat()
     
+    current_tokens = state.get("tokens_used", 0) or 0
+    answer_tokens = answer.pop('_tokens_used', 0) if isinstance(answer, dict) else 0
+    
     print(f"\nAnswer generated:")
     print(f"  Conclusion: {answer.get('conclusion', '')[:100]}...")
     print(f"  Query Type: {answer.get('query_type', 'unknown')}")
@@ -124,7 +127,8 @@ def answer_builder_node(state: NL2SQLState) -> NL2SQLState:
     return {
         **state,
         "answer": answer,
-        "answered_at": answered_at
+        "answered_at": answered_at,
+        "tokens_used": current_tokens + answer_tokens,
     }
 
 
@@ -319,10 +323,21 @@ def _generate_answer_with_llm(
         response = llm.invoke(prompt)
         response_content = response.content if hasattr(response, 'content') else str(response)
         
+        tokens_used = 0
+        if hasattr(response, 'usage_metadata') and response.usage_metadata:
+            tokens_used = response.usage_metadata.get('total_tokens', 0)
+        elif hasattr(response, 'response_metadata'):
+            token_usage = response.response_metadata.get('token_usage', {})
+            tokens_used = token_usage.get('total_tokens', 0)
+        
+        if tokens_used > 0:
+            print(f"Tokens Used: {tokens_used}")
+        
         answer = _parse_llm_response(response_content, sql, rows, columns, row_count)
         
         if answer:
             print(f"LLM answer generation successful")
+            answer['_tokens_used'] = tokens_used
             return answer
         else:
             print(f"LLM response parsing failed, using fallback")

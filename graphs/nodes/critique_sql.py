@@ -137,8 +137,17 @@ def critique_sql_node(state: NL2SQLState) -> NL2SQLState:
     try:
         response = llm.invoke(prompt)
         response_text = response.content
+        
+        tokens_used = 0
+        if hasattr(response, 'usage_metadata') and response.usage_metadata:
+            tokens_used = response.usage_metadata.get('total_tokens', 0)
+        elif hasattr(response, 'response_metadata'):
+            token_usage = response.response_metadata.get('token_usage', {})
+            tokens_used = token_usage.get('total_tokens', 0)
 
         print(f"Raw Response: {response_text[:200]}...")
+        if tokens_used > 0:
+            print(f"Tokens Used: {tokens_used}")
 
         result = extract_json_from_response(response_text)
 
@@ -150,11 +159,14 @@ def critique_sql_node(state: NL2SQLState) -> NL2SQLState:
         print(f"Explanation: {explanation}")
         print(f"Confidence: {confidence}")
 
+        current_tokens = state.get("tokens_used", 0) or 0
+
         return {
             **state,
             "candidate_sql": fixed_sql,
             "retry_count": retry_count + 1,
             "validation": None,
+            "tokens_used": current_tokens + tokens_used,
         }
 
     except Exception as e:

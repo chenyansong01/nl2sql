@@ -78,3 +78,6 @@ class NL2SQLState(TypedDict):
 
     # M10: Evaluation
     evaluation: Optional[Dict[str, Any]]
+
+    # M11: Observability
+    tokens_used: Optional[int]

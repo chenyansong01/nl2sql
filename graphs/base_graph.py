@@ -271,10 +271,20 @@ def build_graph(enable_rag: bool = True, enable_dialog: bool = False, enable_joi
             # M8 + M7 模式：多轮对话 + 多表联结
             workflow.add_edge("normalize_query", "analyze_relations")
             workflow.add_edge("analyze_relations", "generate_join_path")
-            workflow.add_edge("generate_join_path", "generate_sql")
+            if enable_rag:
+                # M8 + M7 + M6 模式：多轮对话 + 多表联结 + RAG
+                workflow.add_edge("generate_join_path", "rag_retrieval")
+                workflow.add_edge("rag_retrieval", "generate_sql")
+            else:
+                workflow.add_edge("generate_join_path", "generate_sql")
         else:
             # M7 模式：多轮对话
-            workflow.add_edge("normalize_query", "generate_sql")
+            if enable_rag:
+                # M7 + M6 模式：多轮对话 + RAG
+                workflow.add_edge("normalize_query", "rag_retrieval")
+                workflow.add_edge("rag_retrieval", "generate_sql")
+            else:
+                workflow.add_edge("normalize_query", "generate_sql")
     else:
         # M5/M6/M8 模式：单轮对话
         if enable_join:

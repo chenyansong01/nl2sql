@@ -58,8 +58,12 @@ class TraceManager:
             self._logger.addHandler(handler)
     
     def _setup_file_logging(self):
-        self.log_dir.mkdir(parents=True, exist_ok=True)
-        self._log_file = self.log_dir / f"trace_{datetime.now().strftime('%Y%m%d')}.jsonl"
+        try:
+            self.log_dir.mkdir(parents=True, exist_ok=True)
+            self._log_file = self.log_dir / f"trace_{datetime.now().strftime('%Y%m%d')}.jsonl"
+        except Exception as e:
+            print(f"Warning: Failed to setup file logging: {e}")
+            self._log_file = None
     
     def set_current_session(self, session_id: str):
         with self._lock:
