@@ -43,6 +43,7 @@ try:
     from nodes.normalize_query import normalize_query_node
     from nodes.analyze_relations import analyze_relations_node
     from nodes.generate_join_path import generate_join_path_node
+    from nodes.answer_builder import answer_builder_node
 except ImportError:
     # 尝试从绝对路径导入（当 base_graph.py 不在 graphs 目录中时）
     import sys
@@ -66,6 +67,7 @@ except ImportError:
     from graphs.nodes.normalize_query import normalize_query_node
     from graphs.nodes.analyze_relations import analyze_relations_node
     from graphs.nodes.generate_join_path import generate_join_path_node
+    from graphs.nodes.answer_builder import answer_builder_node
 
 
 def parse_intent_node(state: NL2SQLState) -> NL2SQLState:
@@ -154,6 +156,35 @@ def echo_node(state: NL2SQLState) -> NL2SQLState:
         if exec_time is not None:
             print(f"Execution Time: {exec_time:.1f}ms")
 
+    answer = state.get('answer')
+    if answer:
+        print(f"\n=== Answer (M9) ===")
+        print(f"Conclusion: {answer.get('conclusion', 'N/A')}")
+        print(f"Query Type: {answer.get('query_type', 'unknown')}")
+        print(f"Has Data: {answer.get('has_data', False)}")
+        print(f"Row Count: {answer.get('row_count', 0)}")
+        print(f"Confidence: {answer.get('confidence', 0)}")
+        
+        key_values = answer.get('key_values', [])
+        if key_values:
+            print(f"\nKey Values:")
+            for kv in key_values[:5]:
+                label = kv.get('label', '')
+                value = kv.get('value', '')
+                unit = kv.get('unit', '')
+                print(f"  - {label}: {value} {unit}")
+            if len(key_values) > 5:
+                print(f"  ... ({len(key_values) - 5} more)")
+        
+        data_highlights = answer.get('data_highlights', [])
+        if data_highlights:
+            print(f"\nData Highlights:")
+            for highlight in data_highlights[:3]:
+                print(f"  • {highlight}")
+        
+        print(f"\nSummary: {answer.get('summary', 'N/A')[:200]}...")
+        print(f"Answered At: {state.get('answered_at', 'N/A')}")
+
     print(f"Timestamp: {state.get('timestamp')}")
     print(f"\n{'='*50}\n")
 
@@ -204,6 +235,7 @@ def build_graph(enable_rag: bool = True, enable_dialog: bool = False, enable_joi
     workflow.add_node("validate_sql", validate_sql_node)
     workflow.add_node("critique_sql", critique_sql_node)
     workflow.add_node("execute_sql", execute_sql_node)
+    workflow.add_node("answer_builder", answer_builder_node)
     workflow.add_node("echo", echo_node)
 
     workflow.set_entry_point("parse_intent")
@@ -249,7 +281,8 @@ def build_graph(enable_rag: bool = True, enable_dialog: bool = False, enable_joi
         "critique_sql": "critique_sql",
     })
     workflow.add_edge("critique_sql", "validate_sql")
-    workflow.add_edge("execute_sql", "echo")
+    workflow.add_edge("execute_sql", "answer_builder")
+    workflow.add_edge("answer_builder", "echo")
     workflow.add_edge("echo", END)
 
     graph = workflow.compile()
@@ -305,7 +338,9 @@ def run_query(question: str, session_id: str = None, enable_rag: bool = True, en
         "table_aliases": None,
         "join_statements": None,
         "join_plan": None,
-        "multi_table_need": None
+        "multi_table_need": None,
+        "answer": None,
+        "answered_at": None
     }
     
     if enable_dialog:
@@ -371,5 +406,5 @@ if __name__ == "__main__":
             print(f"Execution Time: {exec_time:.1f}ms")
 
     print("\n" + "="*70)
-    print("M7 Test Complete!")
+    print("M9 Test Complete!")
     print("="*70)

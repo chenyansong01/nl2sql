@@ -1,4 +1,4 @@
-# M0-M8: 项目脚手架、提示词工程、数据库操作、Schema 感知、SQL 校验与执行安全、RAG 行业黑话理解、多轮对话与澄清、多表联结与少样本模板
+# M0-M9: 项目脚手架、提示词工程、数据库操作、Schema 感知、SQL 校验与执行安全、RAG 行业黑话理解、多轮对话与澄清、多表联结与少样本模板、自然语言答案生成
 
 ## 模块目标
 - **M0**: 构建最小可运行 LangGraph 程序,具备基础输入输出与配置读取能力
@@ -9,7 +9,8 @@
 - **M5**: 执行安全与沙箱,多层安全防护 + 只读连接 + 执行日志
 - **M6**: RAG 行业黑话理解,构建行业术语映射表与 QA 对应集,向量化存入 FAISS,在生成 SQL 前检索关联模板增强提示词
 - **M7**: 多轮对话与澄清,识别模糊问题并主动向用户澄清,提升 SQL 生成的准确性
-- **M8**: 多表联结与少样本模板,智能检测多表需求,生成最优 JOIN 路径,提供增强 Few-shot 模板
+- **M8**: 多表联结与少样本模板，智能检测多表需求，生成最优 JOIN 路径，提供增强 Few-shot 模板
+- **M9**: 自然语言答案生成，将 SQL 查询结果转换为用户友好的自然语言解释
 
 ## 关键功能点
 - ✅ 构建基础 State 结构
@@ -48,6 +49,9 @@
 - ✅ 实现增强 Few-shot 模板 (M8: 6 个多表 JOIN 示例、表别名规范、联结类型指导)
 - ✅ 实现智能 JOIN 优化 (M8: 多表需求检测、实体提取、表建议生成、联结计划构建)
 - ✅ 集成 M8 节点到 LangGraph 工作流 (多表联结支持)
+- ✅ 实现 Answer Builder 节点 (M9: SQL 结果转自然语言答案)
+- ✅ 实现 Answer Prompt 模板 (M9: 结构化 JSON 输出、查询类型识别、空结果处理)
+- ✅ 集成 M9 节点到 LangGraph 工作流 (execute_sql → answer_builder → echo)
 
 ## 项目结构
 ```
@@ -67,7 +71,8 @@ rookie-nl2sql/
 │       ├── generate_clarification.py # M7: 智能澄清问题生成节点
 │       ├── normalize_query.py # M7: 问题规范化节点
 │       ├── analyze_relations.py # M8: 数据库关系分析节点
-│       └── generate_join_path.py # M8: JOIN 路径生成节点
+│       ├── generate_join_path.py # M8: JOIN 路径生成节点
+│       └── answer_builder.py # M9: 自然语言答案生成节点
 ├── tools/
 │   ├── __init__.py
 │   ├── db.py                 # M2: 数据库工具函数 (M3: Schema 抽取)
@@ -82,7 +87,8 @@ rookie-nl2sql/
 │   └── join_optimizer.py    # M8: 智能 JOIN 优化
 ├── prompts/
 │   ├── nl2sql.txt            # M1/M3/M6/M8: NL2SQL 提示词模板 (动态 Schema + RAG 证据 + JOIN 信息)
-│   └── critique.txt          # M4: SQL 修复提示词模板
+│   ├── critique.txt          # M4: SQL 修复提示词模板
+│   └── answer.txt            # M9: 自然语言答案生成提示词模板
 ├── configs/
 │   ├── config.py             # 配置加载器
 │   └── dev.yaml              # 开发环境配置 (M5: +security 配置)
@@ -105,6 +111,7 @@ rookie-nl2sql/
 │   ├── test_m6_acceptance.py # M6 验收测试 (6 Part, 完整 RAG 流程)
 │   ├── test_m7_acceptance.py # M7 验收测试 (5 Part, 完整对话流程)
 │   ├── test_m8_acceptance.py # M8 验收测试 (5 Part, 多表联结流程)
+│   ├── test_m9_acceptance.py # M9 验收测试 (8 Part, 答案生成流程)
 │   └── compare_m5_m6_with_db.py # M5 vs M6 对比测试 (真实数据库执行)
 ├── docs/
 │   └── modules/
@@ -116,7 +123,8 @@ rookie-nl2sql/
 │       ├── m5/               # M5 模块文档
 │       ├── m6/               # M6 模块文档
 │       ├── m7/               # M7 模块文档
-│       └── m8/               # M8 模块文档
+│       ├── m8/               # M8 模块文档
+│       └── m9/               # M9 模块文档
 ├── .env.example              # 环境变量模板
 ├── requirements.txt          # 依赖清单
 └── README.md                # 项目说明
@@ -226,6 +234,9 @@ python graphs/base_graph.py --enable-join
 
 ### M8 验收标准
 多表需求检测准确率 ≥ 80%，JOIN 路径生成正确性 ≥ 75%，表别名使用规范性，外键关系正确性 ≥ 90%，多表用例执行准确率 ≥ 70%。
+
+### M9 验收标准
+答案结构完整性 100%，查询类型识别准确率 ≥ 80%，空结果/错误处理覆盖率 100%，语言流畅度 ≥ 4/5。
 
 ### 预期输出示例 (M5)
 ```
@@ -425,7 +436,7 @@ security:
 - ✅ **M6 (06-rag-domain-qa)**: RAG 行业黑话与 QA-SQL 检索 (已完成)
 - ✅ **M7 (07-dialog-clarify)**: 多轮澄清与意图消歧 (已完成)
 - ✅ **M8 (08-join-fewshot)**: 多表联结与少样本模板 (已完成)
-- **M9 (09-answer-builder)**: 结果解释与自然语言回答
+- ✅ **M9 (09-answer-builder)**: 结果解释与自然语言回答 (已完成)
 - **M10 (10-eval-benchmark)**: 系统评测框架
 - **M11 (11-observability)**: 系统观测与日志
 - **M12 (12-api-ui)**: Web API 与最小前端

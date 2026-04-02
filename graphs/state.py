@@ -71,3 +71,7 @@ class NL2SQLState(TypedDict):
     join_statements: Optional[List[str]]
     join_plan: Optional[Dict[str, Any]]
     multi_table_need: Optional[bool]
+
+    # M9: Answer generation
+    answer: Optional[Dict[str, Any]]
+    answered_at: Optional[str]
