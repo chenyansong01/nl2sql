@@ -149,6 +149,391 @@ python eval/report_generator.py --input eval/results_20240402_120000.json
 python eval/report_generator.py --input results.json --output report.html
 ```
 
+---
+
+## 📖 详细使用指南
+
+### 评测执行器使用
+
+#### 基本用法
+
+```bash
+# 运行所有测试用例
+python eval/runner.py
+```
+
+输出示例：
+```
+Loaded 25 test cases
+
+[1/25] Running: 查询所有用户的姓名...
+  ✓ SQL Match: True, Exec: True, Time: 2.5s
+
+[2/25] Running: 统计用户总数...
+  ✓ SQL Match: True, Exec: True, Time: 2.3s
+
+...
+
+Evaluation Complete!
+
+Metrics Summary:
+  SQL Exact Match: 72.0%
+  Execution Accuracy: 96.0%
+  Result Accuracy: 88.0%
+  Table Accuracy: 92.0%
+  Avg Execution Time: 2.8s
+
+Results saved to: eval/results_20260402_120000.json
+```
+
+#### 命令行参数
+
+```bash
+# 限制测试用例数量（快速验证）
+python eval/runner.py --limit 10
+
+# 指定输出文件
+python eval/runner.py --output my_results.json
+
+# 指定测试用例文件
+python eval/runner.py --cases eval/my_cases.jsonl
+
+# 静默模式（只显示最终结果）
+python eval/runner.py --quiet
+
+# 组合使用
+python eval/runner.py --limit 5 --quiet --output quick_test.json
+```
+
+#### 在代码中使用
+
+```python
+from eval.runner import EvaluationRunner
+
+# 创建评测执行器
+runner = EvaluationRunner(
+    cases_file="eval/cases.jsonl",
+    output_file="results.json",
+    quiet=False
+)
+
+# 运行评测
+report = runner.run_evaluation(limit=10)
+
+# 获取指标
+metrics = report['metrics']
+print(f"SQL Exact Match: {metrics['sql_exact_match']:.1%}")
+print(f"Execution Accuracy: {metrics['execution_accuracy']:.1%}")
+
+# 获取阶段成功率
+stage_success = report['stage_success']
+for stage, rate in stage_success.items():
+    print(f"{stage}: {rate:.1%}")
+
+# 获取详细结果
+for result in report['results']:
+    print(f"Question: {result['question']}")
+    print(f"SQL Match: {result['sql_exact_match']}")
+    print(f"Execution OK: {result['execution_ok']}")
+```
+
+### 报告生成器使用
+
+#### 生成 HTML 报告
+
+```bash
+# 基本用法
+python eval/report_generator.py --input eval/results_20260402_120000.json
+
+# 指定输出文件
+python eval/report_generator.py --input results.json --output report.html
+```
+
+报告包含：
+- 📊 **性能概览**：5 个核心指标卡片
+- 📈 **阶段成功率**：8 个阶段的可视化进度条
+- 📊 **分类性能分析**：13 种查询类型的对比表格
+- 🎯 **难度分析**：Easy/Medium/Hard 三个级别的成功率
+- 💡 **智能改进建议**：基于评测结果的针对性建议
+
+#### 在代码中使用
+
+```python
+from eval.report_generator import ReportGenerator
+
+# 创建报告生成器
+generator = ReportGenerator(results_file="eval/results.json")
+
+# 加载评测结果
+generator.load_results()
+
+# 生成 HTML 报告
+output_path = generator.generate_html_report(output_file="report.html")
+print(f"Report generated: {output_path}")
+
+# 获取改进建议
+suggestions = generator._generate_suggestions(
+    stage_success=report['stage_success'],
+    category_stats=report['category_stats'],
+    difficulty_stats=report['difficulty_stats']
+)
+
+for suggestion in suggestions:
+    print(f"- {suggestion}")
+```
+
+### 实时评估（集成到工作流）
+
+M10 评测功能已集成到主工作流中，每次查询会自动进行评估：
+
+```python
+from graphs.base_graph import run_query
+
+# 运行查询
+result = run_query("查询所有用户的姓名")
+
+# 获取评估结果
+evaluation = result.get('evaluation')
+if evaluation:
+    print(f"Overall Score: {evaluation['overall_score']:.1%}")
+    print(f"SQL Valid: {evaluation['sql_valid']}")
+    print(f"SQL Executable: {evaluation['sql_executable']}")
+    print(f"Answer Quality: {evaluation['answer_quality_score']:.1%}")
+    
+    # 阶段成功率
+    for stage, success in evaluation['stage_success'].items():
+        status = '✅' if success else '❌'
+        print(f"{stage}: {status}")
+```
+
+### 自定义测试用例
+
+#### 添加新的测试用例
+
+编辑 `eval/cases.jsonl`，每行一个 JSON 对象：
+
+```json
+{
+  "question": "你的测试问题",
+  "expected_sql": "SELECT ...",
+  "category": "simple_select",
+  "difficulty": "easy",
+  "tables": ["table1", "table2"],
+  "requires_groupby": false,
+  "requires_join": false,
+  "requires_aggregation": false
+}
+```
+
+**字段说明**：
+- `question`: 自然语言问题（必填）
+- `expected_sql`: 期望的 SQL 语句（必填）
+- `category`: 查询类别（simple_select, aggregation, join 等）
+- `difficulty`: 难度级别（easy, medium, hard）
+- `tables`: 涉及的表名列表
+- `requires_groupby`: 是否需要 GROUP BY
+- `requires_join`: 是否需要 JOIN
+- `requires_aggregation`: 是否需要聚合函数
+
+#### 运行自定义测试
+
+```bash
+# 使用自定义测试用例文件
+python eval/runner.py --cases eval/my_custom_cases.jsonl
+```
+
+### 分析评测结果
+
+#### 使用分析脚本
+
+```bash
+# 运行结果分析
+python eval/analyze_results.py
+```
+
+输出示例：
+```
+======================================================================
+评测结果对比分析
+======================================================================
+
+最新评测文件：eval/results_20260402_123954.json
+评测时间：2026-04-02T12:39:54
+测试用例数：10
+
+======================================================================
+核心指标
+======================================================================
+
+SQL 精确匹配率：40.0%
+执行准确率：100.0%
+结果准确率：80.0%
+表匹配准确率：80.0%
+平均执行时间：13.92s
+
+======================================================================
+阶段成功率
+======================================================================
+
+✅ schema_ingested: 100.0%
+✅ rag_enriched: 100.0%
+✅ dialog_clarified: 100.0%
+✅ join_optimized: 100.0%
+✅ sql_validated: 100.0%
+✅ security_passed: 100.0%
+✅ sql_executed: 100.0%
+✅ answer_generated: 100.0%
+```
+
+#### 手动分析 JSON 结果
+
+```python
+import json
+
+# 读取评测结果
+with open('eval/results.json', 'r') as f:
+    report = json.load(f)
+
+# 分析失败的用例
+for result in report['results']:
+    if not result['sql_exact_match']:
+        print(f"失败的用例: {result['question']}")
+        print(f"  期望: {result['expected_sql']}")
+        print(f"  生成: {result['candidate_sql']}")
+        
+        # 分析失败原因
+        if not result['execution_ok']:
+            print(f"  原因: SQL 执行失败")
+        elif result['table_match'] < 1.0:
+            print(f"  原因: 表名不匹配 ({result['table_match']:.1%})")
+        else:
+            print(f"  原因: SQL 语法不同但语义可能相同")
+```
+
+### 对比不同配置的效果
+
+#### 对比 RAG 开启/关闭
+
+```python
+from eval.runner import EvaluationRunner
+
+# 测试配置 1: 启用 RAG
+runner1 = EvaluationRunner(quiet=True)
+report1 = runner1.run_evaluation(limit=10)
+score1 = report1['metrics']['sql_exact_match']
+
+# 测试配置 2: 禁用 RAG
+# 修改代码中的 enable_rag=False
+runner2 = EvaluationRunner(quiet=True)
+report2 = runner2.run_evaluation(limit=10)
+score2 = report2['metrics']['sql_exact_match']
+
+print(f"启用 RAG: {score1:.1%}")
+print(f"禁用 RAG: {score2:.1%}")
+print(f"提升: {(score1 - score2):.1%}")
+```
+
+### 持续集成
+
+在 CI/CD 流程中集成评测：
+
+```yaml
+# .github/workflows/eval.yml
+name: NL2SQL Evaluation
+
+on: [push, pull_request]
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v2
+      
+      - name: Set up Python
+        uses: actions/setup-python@v2
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      
+      - name: Run evaluation
+        run: python eval/runner.py --limit 25 --output eval/results.json
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      
+      - name: Check metrics
+        run: |
+          python -c "
+          import json
+          with open('eval/results.json') as f:
+              report = json.load(f)
+          metrics = report['metrics']
+          assert metrics['sql_exact_match'] >= 0.6, 'SQL match rate too low'
+          assert metrics['execution_accuracy'] >= 0.9, 'Execution accuracy too low'
+          print('All metrics passed!')
+          "
+      
+      - name: Upload report
+        uses: actions/upload-artifact@v2
+        with:
+          name: evaluation-report
+          path: eval/results.json
+```
+
+---
+
+## 🔧 高级用法
+
+### 自定义评估指标
+
+```python
+from eval.runner import EvaluationRunner
+
+class CustomRunner(EvaluationRunner):
+    def compare_sql(self, sql1, sql2):
+        # 自定义 SQL 比较逻辑
+        # 例如：忽略大小写、忽略空格等
+        return sql1.strip().lower() == sql2.strip().lower()
+    
+    def evaluate_custom_metric(self, result):
+        # 添加自定义指标
+        # 例如：查询复杂度、字段数量等
+        pass
+
+runner = CustomRunner()
+report = runner.run_evaluation()
+```
+
+### 批量评测多个模型
+
+```python
+import os
+
+models = ['deepseek', 'qwen', 'openai']
+results = {}
+
+for model in models:
+    os.environ['LLM_PROVIDER'] = model
+    
+    runner = EvaluationRunner(quiet=True)
+    report = runner.run_evaluation(limit=10)
+    
+    results[model] = {
+        'sql_match': report['metrics']['sql_exact_match'],
+        'exec_accuracy': report['metrics']['execution_accuracy'],
+        'avg_time': report['metrics']['avg_execution_time']
+    }
+
+# 对比结果
+for model, metrics in results.items():
+    print(f"{model}:")
+    print(f"  SQL Match: {metrics['sql_match']:.1%}")
+    print(f"  Execution: {metrics['exec_accuracy']:.1%}")
+    print(f"  Avg Time: {metrics['avg_time']:.2f}s")
+```
+```
+
 ### 3. 运行测试
 
 ```bash

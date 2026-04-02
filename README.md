@@ -224,6 +224,246 @@ python eval/runner.py --limit 10  # 限制测试用例数量
 python eval/report_generator.py --input eval/results_*.json  # 生成 HTML 报告
 ```
 
+---
+
+## 📖 使用指南
+
+### 交互式查询
+
+运行主程序进入交互式查询模式：
+
+```bash
+python graphs/base_graph.py
+```
+
+输入自然语言问题，系统会自动：
+1. 解析意图
+2. 加载数据库 Schema
+3. 生成 SQL
+4. 校验 SQL
+5. 执行查询
+6. 生成自然语言答案
+7. 实时评估
+
+**示例对话**：
+```
+Your question: 查询所有用户的姓名
+
+=== Parse Intent Node ===
+Question: 查询所有用户的姓名
+
+=== Schema Loader Node ===
+Tables found: ['customers', 'employees', 'orders', 'products', 'users']
+
+=== Generate SQL Node ===
+Generated SQL: SELECT name FROM users;
+
+=== Validate SQL Node ===
+Validation: PASSED
+
+=== Execute SQL Node ===
+✓ Success: 10 rows
+
+=== Answer Builder Node ===
+Conclusion: 共查询到 10 位用户
+
+=== Evaluation (M10) ===
+Overall Score: 100%
+SQL Valid: True ✅
+SQL Executable: True ✅
+Answer Generated: True ✅
+```
+
+### 程序化调用
+
+在代码中使用 `run_query()` 函数：
+
+```python
+from graphs.base_graph import run_query
+
+# 运行查询
+result = run_query("查询所有用户的姓名")
+
+# 获取生成的 SQL
+sql = result.get('candidate_sql')
+print(f"SQL: {sql}")
+
+# 获取执行结果
+execution = result.get('execution')
+if execution and execution.get('ok'):
+    rows = execution.get('rows', [])
+    print(f"结果: {rows}")
+
+# 获取自然语言答案
+answer = result.get('answer')
+if answer:
+    print(f"结论: {answer.get('conclusion')}")
+    print(f"详细说明: {answer.get('summary')}")
+
+# 获取评估结果
+evaluation = result.get('evaluation')
+if evaluation:
+    print(f"评分: {evaluation.get('overall_score', 0):.1%}")
+    print(f"各阶段成功率: {evaluation.get('stage_success')}")
+```
+
+### 评测系统使用
+
+#### 运行完整评测
+
+```bash
+# 运行所有 25 个测试用例
+python eval/runner.py
+```
+
+输出示例：
+```
+Loaded 25 test cases
+
+[1/25] Running: 查询所有用户的姓名...
+  ✓ SQL Match: True, Exec: True, Time: 2.5s
+
+[2/25] Running: 统计用户总数...
+  ✓ SQL Match: True, Exec: True, Time: 2.3s
+
+... 
+
+Evaluation Complete!
+
+Metrics Summary:
+  SQL Exact Match: 72.0%
+  Execution Accuracy: 96.0%
+  Result Accuracy: 88.0%
+  Table Accuracy: 92.0%
+  Avg Execution Time: 2.8s
+
+Results saved to: eval/results_20260402_120000.json
+```
+
+#### 生成可视化报告
+
+```bash
+# 生成 HTML 报告
+python eval/report_generator.py --input eval/results_20260402_120000.json
+
+# 或指定输出文件名
+python eval/report_generator.py --input eval/results_20260402_120000.json --output report.html
+```
+
+报告包含：
+- 📊 性能概览（核心指标卡片）
+- 📈 阶段成功率图表
+- 📊 分类性能分析
+- 🎯 难度分析
+- 💡 智能改进建议
+
+#### 限制测试用例数量
+
+```bash
+# 只测试前 10 个用例（快速验证）
+python eval/runner.py --limit 10
+
+# 静默模式（只显示最终结果）
+python eval/runner.py --limit 5 --quiet
+```
+
+### 模块功能开关
+
+在 `run_query()` 中可以启用/禁用特定模块：
+
+```python
+# 启用所有功能（默认）
+result = run_query(
+    "查询所有用户的姓名",
+    enable_rag=True,      # M6: RAG 增强
+    enable_dialog=False,  # M7: 多轮对话
+    enable_join=True      # M8: JOIN 优化
+)
+
+# 禁用 RAG（对比测试）
+result = run_query(
+    "查询所有用户的姓名",
+    enable_rag=False,
+    enable_dialog=False,
+    enable_join=True
+)
+```
+
+### 自定义数据库
+
+修改 `configs/dev.yaml` 中的数据库配置：
+
+```yaml
+# SQLite 配置示例
+database:
+  type: sqlite
+  path: data/chinook.db
+
+# MySQL 配置示例
+database:
+  type: mysql
+  host: localhost
+  port: 3306
+  user: root
+  password: your_password
+  database: your_database
+```
+
+### 自定义提示词
+
+编辑 `prompts/` 目录下的提示词模板：
+
+- `nl2sql.txt` - SQL 生成提示词
+- `critique.txt` - SQL 修复提示词
+- `answer.txt` - 答案生成提示词
+
+修改后无需重启，下次查询自动生效。
+
+### 查看执行日志
+
+```python
+from tools.sql_logger import SQLLogger
+
+logger = SQLLogger()
+
+# 获取所有执行记录
+logs = logger.get_all_logs()
+
+# 获取被拦截的查询
+blocked = logger.get_blocked_logs()
+
+# 获取特定会话的日志
+session_logs = logger.get_session_logs("session_id")
+```
+
+### 常见问题排查
+
+**问题 1: API Key 错误**
+```
+Error: Authentication failed
+```
+解决：检查 `.env` 文件中的 API Key 是否正确
+
+**问题 2: 数据库连接失败**
+```
+Error: Database not found
+```
+解决：运行 `python scripts/init_db.py` 初始化数据库
+
+**问题 3: RAG 检索失败**
+```
+Error: Vector store not found
+```
+解决：运行 `python tools/init_vector_store.py` 初始化向量存储
+
+**问题 4: SQL 执行被拦截**
+```
+⛔ Blocked: DELETE operation not allowed
+```
+解决：这是正常的安全保护，系统只允许 SELECT 查询
+
+---
+
 ## 验收标准
 
 ### M0 验收标准
