@@ -1,0 +1,102 @@
+# =============================================================================
+# M13: Docker Ignore File
+# Files and directories to exclude from Docker build context
+# =============================================================================
+
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Python
+__pycache__
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info
+.eggs
+*.egg
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+.tox
+.nox
+
+# Virtual environments
+venv
+.venv
+env
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings
+
+# Jupyter
+.ipynb_checkpoints
+*.ipynb
+
+# Data files (will be generated at runtime)
+data/*.db
+data/*.index
+data/*.pkl
+data/*.jsonl
+!data/jargon_knowledge_base.py
+
+# Logs
+logs/
+*.log
+
+# Docker
+docker/
+Dockerfile
+docker-compose*.yaml
+.docker
+
+# Deployment
+deploy/
+
+# Documentation
+docs/
+*.md
+!README.md
+
+# Tests
+tests/
+test/
+*_test.py
+*_tests.py
+
+# CI/CD
+.github
+.gitlab-ci.yml
+.travis.yml
+Jenkinsfile
+
+# Misc
+.DS_Store
+Thumbs.db
+*.bak
+*.tmp
+*.temp
+.cache
+
+# Build artifacts
+dist/
+build/
+*.whl
+
+# Evaluation results
+eval/results_*.json
+eval/reports/

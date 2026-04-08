@@ -1,0 +1,191 @@
+# =============================================================================
+# M13: Docker Compose - Development Environment
+# Usage: docker-compose -f docker/docker-compose.dev.yaml up -d
+# =============================================================================
+
+version: '3.8'
+
+services:
+  # ---------------------------------------------------------------------------
+  # NL2SQL API Service
+  # ---------------------------------------------------------------------------
+  nl2sql-api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: development
+    container_name: nl2sql-api-dev
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+      - "5678:5678"
+    environment:
+      - ENVIRONMENT=development
+      - LOG_LEVEL=DEBUG
+      - LLM_PROVIDER=${LLM_PROVIDER:-deepseek}
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - QWEN_API_KEY=${QWEN_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - REDIS_URL=redis://redis:6379/0
+      - DATABASE_URL=sqlite:///data/chinook.db
+    volumes:
+      - ../:/app
+      - nl2sql-data:/app/data
+      - nl2sql-logs:/app/logs
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - nl2sql-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ---------------------------------------------------------------------------
+  # NL2SQL Frontend Service
+  # ---------------------------------------------------------------------------
+  nl2sql-frontend:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: frontend
+    container_name: nl2sql-frontend-dev
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    environment:
+      - ENVIRONMENT=development
+      - NL2SQL_API_URL=http://nl2sql-api:8000
+    volumes:
+      - ../frontend:/app/frontend
+      - nl2sql-logs:/app/logs
+    depends_on:
+      - nl2sql-api
+    networks:
+      - nl2sql-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # ---------------------------------------------------------------------------
+  # Redis Cache Service
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: nl2sql-redis-dev
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - nl2sql-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command: redis-server --appendonly yes
+
+  # ---------------------------------------------------------------------------
+  # Adminer - Database Management UI
+  # ---------------------------------------------------------------------------
+  adminer:
+    image: adminer:latest
+    container_name: nl2sql-adminer-dev
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    networks:
+      - nl2sql-network
+    depends_on:
+      - nl2sql-api
+
+  # ---------------------------------------------------------------------------
+  # MinIO - Object Storage (for RAG corpus)
+  # ---------------------------------------------------------------------------
+  minio:
+    image: minio/minio:latest
+    container_name: nl2sql-minio-dev
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
+    volumes:
+      - minio-data:/data
+    networks:
+      - nl2sql-network
+    command: server /data --console-address ":9001"
+
+  # ---------------------------------------------------------------------------
+  # Prometheus - Metrics Collection
+  # ---------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: nl2sql-prometheus-dev
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ../deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks:
+      - nl2sql-network
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'
+
+  # ---------------------------------------------------------------------------
+  # Grafana - Monitoring Dashboard
+  # ---------------------------------------------------------------------------
+  grafana:
+    image: grafana/grafana:latest
+    container_name: nl2sql-grafana-dev
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks:
+      - nl2sql-network
+    depends_on:
+      - prometheus
+
+# -----------------------------------------------------------------------------
+# Networks
+# -----------------------------------------------------------------------------
+networks:
+  nl2sql-network:
+    driver: bridge
+    name: nl2sql-network-dev
+
+# -----------------------------------------------------------------------------
+# Volumes
+# -----------------------------------------------------------------------------
+volumes:
+  nl2sql-data:
+    name: nl2sql-data-dev
+  nl2sql-logs:
+    name: nl2sql-logs-dev
+  redis-data:
+    name: nl2sql-redis-data-dev
+  minio-data:
+    name: nl2sql-minio-data-dev
+  prometheus-data:
+    name: nl2sql-prometheus-data-dev
+  grafana-data:
+    name: nl2sql-grafana-data-dev

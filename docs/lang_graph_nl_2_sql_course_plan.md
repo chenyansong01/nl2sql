@@ -9,23 +9,23 @@
 ### 总体分支规划
 每个分支代表一个独立的知识点与可验证功能模块，合并主分支后形成完整系统。
 
-| 模块编号 | 模块名称 | 分支名 | 目标简介 |
-|-----------|-----------|---------|------------|
-| M0 | 项目脚手架与基线 | `00-scaffold` | 构建最小可运行 LangGraph 框架 |
-| M1 | 提示词工程实现 NL2SQL | `01-prompt-nl2sql` | 让 LLM 从自然语言生成 SQL |
-| M2 | Function Call 数据库操作 | `02-func-call-db` | 通过 Function Call 执行数据库读写 |
-| M3 | Schema 感知与元数据管理 | `03-schema-ingestion` | 让模型理解数据库结构 |
-| M4 | SQL 校验与自我修复 | `04-sql-guardrail` | 结构化校验与 LLM 修复机制 |
-| M5 | 执行安全与沙箱 | `05-exec-sandbox` | 保护数据库安全、限制执行风险 |
-| M6 | RAG 行业黑话与 QA-SQL 检索 | `06-rag-domain-qa` | 实现黑话识别与历史 SQL 复用 |
-| M7 | 多轮澄清与意图消歧 | `07-dialog-clarify` | 提升系统对模糊问题的理解力 |
-| M8 | 多表联结与少样本模板 | `08-join-fewshot` | 生成复杂 SQL，支持多表 JOIN |
-| M9 | 结果解释与自然语言回答 | `09-answer-builder` | 将 SQL 执行结果转为自然语言答案 |
-| M10 | 系统评测框架 | `10-eval-benchmark` | 建立标准化测试与性能曲线 |
-| M11 | 系统观测与日志 | `11-observability` | 可追踪可回放的日志体系 |
-| M12 | Web API 与最小前端 | `12-api-ui` | 快速部署可交互的演示系统 |
-| M13 | 部署与配置 | `13-deploy` | 实现系统可复现部署 |
-| MAIN | 主分支集成 | `main` | 最终可用 NL2SQL 系统 |
+| 模块编号 | 模块名称 | 分支名 | 目标简介 | 状态 |
+|-----------|-----------|---------|------------|------|
+| M0 | 项目脚手架与基线 | `00-scaffold` | 构建最小可运行 LangGraph 框架 | ✅ 已完成 |
+| M1 | 提示词工程实现 NL2SQL | `01-prompt-nl2sql` | 让 LLM 从自然语言生成 SQL | ✅ 已完成 |
+| M2 | Function Call 数据库操作 | `02-func-call-db` | 通过 Function Call 执行数据库读写 | ✅ 已完成 |
+| M3 | Schema 感知与元数据管理 | `03-schema-ingestion` | 让模型理解数据库结构 | ✅ 已完成 |
+| M4 | SQL 校验与自我修复 | `04-sql-guardrail` | 结构化校验与 LLM 修复机制 | ✅ 已完成 |
+| M5 | 执行安全与沙箱 | `05-exec-sandbox` | 保护数据库安全、限制执行风险 | ✅ 已完成 |
+| M6 | RAG 行业黑话与 QA-SQL 检索 | `06-rag-domain-qa` | 实现黑话识别与历史 SQL 复用 | ⬜ 待开发 |
+| M7 | 多轮澄清与意图消歧 | `07-dialog-clarify` | 提升系统对模糊问题的理解力 | ⬜ 待开发 |
+| M8 | 多表联结与少样本模板 | `08-join-fewshot` | 生成复杂 SQL，支持多表 JOIN | ⬜ 待开发 |
+| M9 | 结果解释与自然语言回答 | `09-answer-builder` | 将 SQL 执行结果转为自然语言答案 | ⬜ 待开发 |
+| M10 | 系统评测框架 | `10-eval-benchmark` | 建立标准化测试与性能曲线 | ⬜ 待开发 |
+| M11 | 系统观测与日志 | `11-observability` | 可追踪可回放的日志体系 | ⬜ 待开发 |
+| M12 | Web API 与最小前端 | `12-api-ui` | 快速部署可交互的演示系统 | ⬜ 待开发 |
+| M13 | 部署与配置 | `13-deploy` | 实现系统可复现部署 | ⬜ 待开发 |
+| MAIN | 主分支集成 | `main` | 最终可用 NL2SQL 系统 | ⬜ 待开发 |
 
 ---
 
@@ -38,14 +38,21 @@ nl2sql-langgraph/
   │   ├─ chinook.sql         # 示例数据库
   │   └─ rag_corpus/         # 黑话与 QA 数据集
   ├─ graphs/
-  │   ├─ base_graph.py       # 基础 LangGraph
+  │   ├─ base_graph.py       # 基础 LangGraph (M4: +validate/critique, M5: +sandbox)
   │   └─ nodes/              # 各功能节点实现
+  │       ├─ generate_sql.py # M1: SQL 生成
+  │       ├─ execute_sql.py  # M2: SQL 执行 (M5: 沙箱)
+  │       ├─ schema_loader.py # M3: Schema 加载
+  │       ├─ validate_sql.py # M4: SQL 校验 (语法/Schema/安全)
+  │       └─ critique_sql.py # M4: LLM 自修复
   ├─ tools/
   │   ├─ db.py               # 数据库工具函数
+  │   ├─ sandbox.py          # M5: SQL 执行沙箱
+  │   ├─ sql_logger.py       # M5: SQL 执行日志
   │   └─ retriever.py        # 向量检索模块
   ├─ prompts/
-  │   ├─ nl2sql.txt
-  │   ├─ critique.txt
+  │   ├─ nl2sql.txt          # NL2SQL 提示词
+  │   ├─ critique.txt        # M4: SQL 修复提示词
   │   └─ answer.txt
   ├─ eval/
   │   ├─ cases.jsonl         # 测试集
@@ -57,6 +64,12 @@ nl2sql-langgraph/
   │   ├─ load_db.sh
   │   └─ seed_rag.py
   ├─ tests/
+  │   ├─ test_m0_acceptance.py
+  │   ├─ test_m1_acceptance.py
+  │   ├─ test_m2_acceptance.py
+  │   ├─ test_m3_acceptance.py
+  │   ├─ test_m4_acceptance.py
+  │   ├─ test_m5_acceptance.py
   │   └─ test_smoke.py
   ├─ docker/
   │   └─ docker-compose.yml
@@ -118,27 +131,32 @@ nl2sql-langgraph/
 
 ---
 
-### M4 04-sql-guardrail（校验与自修复）
+### M4 04-sql-guardrail（校验与自修复）✅ 已完成
 **目标**：保证 SQL 输出正确并可自我修复。
 
 **关键点**：
 - 使用 `sqlglot` 进行语法验证
 - 构建 `critique.txt` 让模型修复错误 SQL
 - 图结构：`generate → validate → (fail) → critique → regenerate`
+- 三层校验：语法校验 + Schema 校验（幻觉字段检测）+ 安全校验
+- 条件路由：`should_retry()` 根据校验结果决定执行或修复
+- 最多重试 3 次
 
-**验收标准**：3 个错误用例（列名错/聚合错/别名错）可自动修复。
+**验收标准**：3 个错误用例（列名错/聚合错/别名错）可自动修复。 ✅ 通过
 
 ---
 
-### M5 05-exec-sandbox（安全与沙箱）
+### M5 05-exec-sandbox（安全与沙箱）✅ 已完成
 **目标**：执行安全防护与权限隔离。
 
 **关键点**：
-- 设置数据库只读账户
-- 限制行数、超时与危险关键字
+- 设置数据库只读连接（SQLite URI mode=ro）
+- 限制行数（fetchmany）、超时（SIGALRM）与危险关键字
 - 记录 SQL 执行日志与拦截原因
+- 6 层安全防护：操作白名单 → 危险关键字 → 危险模式 → 只读连接 → 行数限制 → 超时控制
+- 返回结构化错误信息（error_code + block_reason）
 
-**验收标准**：恶意 SQL 被拒且返回结构化错误信息。
+**验收标准**：恶意 SQL 被拒且返回结构化错误信息。 ✅ 通过
 
 ---
 
@@ -235,22 +253,32 @@ nl2sql-langgraph/
 
 ## 五、LangGraph 主线拓扑
 ```
-parse_intent → rag_enrich → generate_sql → validate_sql → (critique→regenerate)
-    → execute_sql → answer_builder
+parse_intent → schema_loader → generate_sql → validate_sql → (critique→validate)
+    → execute_sql (sandbox) → echo → END
 ```
 
-**State 示例**：
+**当前已实现 (M0-M5)**:
+```
+parse_intent → schema_loader → generate_sql → validate_sql
+    → [pass] execute_sql (sandbox) → echo → END
+    → [fail] critique_sql → validate_sql (loop, max 3 retries)
+```
+
+**State 示例** (M5):
 ```python
 {
   "question": str,
-  "normalized_question": str,
-  "schema": dict,
-  "rag_evidence": list,
+  "timestamp": str,
+  "session_id": str,
+  "intent": dict,
+  "schema": str,
   "candidate_sql": str,
-  "validation": {"ok": bool, "errors": list},
-  "execution": {"ok": bool, "rows": list, "head": list, "error": str},
-  "answer": str,
-  "trace": list
+  "validation": {"ok": bool, "errors": list, "syntax_ok": bool, "schema_ok": bool, "safety_ok": bool},
+  "execution": {"ok": bool, "rows": list, "columns": list, "row_count": int,
+                "error": str, "error_code": str, "blocked": bool, "block_reason": str,
+                "execution_time_ms": float},
+  "retry_count": int,
+  "execution_log": {"log": dict, "blocked": bool, "block_reason": str}
 }
 ```
 

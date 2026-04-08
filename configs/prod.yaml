@@ -1,0 +1,70 @@
+# Production Environment Configuration
+# M13: Deployment configuration for production environment
+
+system:
+  name: "nl2sql-langgraph"
+  version: "1.0.0"
+  environment: "production"
+  log_level: "INFO"
+
+llm:
+  provider: "deepseek"
+  temperature: 0.0
+  max_tokens: 2000
+  timeout: 60
+
+  deepseek:
+    model: "deepseek-chat"
+    base_url: "https://api.deepseek.com"
+
+  qwen:
+    model: "qwen-plus"
+    base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+
+  openai:
+    model: "gpt-4"
+    base_url: "https://api.openai.com/v1"
+
+database:
+  type: "sqlite"
+  path: "data/chinook.db"
+  read_only: true
+  max_rows: 1000
+  timeout: 30
+
+rag:
+  enabled: true
+  vector_store: "faiss"
+  top_k: 5
+
+  embedding:
+    provider: "local"
+    model: "BAAI/bge-small-zh-v1.5"
+
+graph:
+  max_iterations: 10
+  enable_logging: true
+  trace_enabled: true
+
+security:
+  enable_sandbox: true
+  allowed_operations: ["SELECT"]
+  max_execution_time: 10
+  max_result_rows: 1000
+
+cache:
+  enabled: true
+  backend: "redis"
+  url: "redis://redis:6379/0"
+  ttl: 3600
+
+monitoring:
+  enabled: true
+  metrics_port: 9090
+  health_check_interval: 30
+
+backup:
+  enabled: true
+  interval: 86400
+  retention: 7
+  path: "/backup"
