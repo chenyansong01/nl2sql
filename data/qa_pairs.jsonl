@@ -1,0 +1,20 @@
+{"question": "查询所有用户", "sql": "SELECT * FROM users;"}
+{"question": "查询所有客户信息", "sql": "SELECT * FROM customers;"}
+{"question": "统计用户总数", "sql": "SELECT COUNT(*) as total_users FROM users;"}
+{"question": "查询活跃用户数量", "sql": "SELECT COUNT(*) FROM users WHERE status = 'active';"}
+{"question": "查询所有产品", "sql": "SELECT * FROM products;"}
+{"question": "查询电子产品类别的产品", "sql": "SELECT * FROM products WHERE category = '电子产品';"}
+{"question": "查询价格大于5000的产品", "sql": "SELECT * FROM products WHERE price > 5000;"}
+{"question": "查询所有订单", "sql": "SELECT * FROM orders;"}
+{"question": "查询已完成订单", "sql": "SELECT * FROM orders WHERE status = 'completed';"}
+{"question": "查询2023年的订单", "sql": "SELECT * FROM orders WHERE order_date LIKE '2023%';"}
+{"question": "查询每个客户的订单数量", "sql": "SELECT customer_id, COUNT(*) as order_count FROM orders GROUP BY customer_id;"}
+{"question": "查询销售额最高的客户", "sql": "SELECT customer_id, SUM(price * quantity) as total FROM orders GROUP BY customer_id ORDER BY total DESC LIMIT 1;"}
+{"question": "查询所有员工", "sql": "SELECT * FROM employees;"}
+{"question": "查询技术部员工", "sql": "SELECT * FROM employees WHERE department = '技术部';"}
+{"question": "查询薪资最高的员工", "sql": "SELECT * FROM employees ORDER BY salary DESC LIMIT 1;"}
+{"question": "统计每个部门的员工数量", "sql": "SELECT department, COUNT(*) as count FROM employees GROUP BY department;"}
+{"question": "查询每个部门的平均薪资", "sql": "SELECT department, AVG(salary) as avg_salary FROM employees GROUP BY department;"}
+{"question": "查询客户及其订单", "sql": "SELECT c.name, o.product_name, o.price FROM customers c JOIN orders o ON c.customer_id = o.customer_id;"}
+{"question": "查询每个客户的总消费", "sql": "SELECT c.name, SUM(o.price * o.quantity) as total_spent FROM customers c JOIN orders o ON c.customer_id = o.customer_id GROUP BY c.customer_id;"}
+{"question": "查询最受欢迎的产品", "sql": "SELECT product_name, SUM(quantity) as total_qty FROM orders GROUP BY product_name ORDER BY total_qty DESC LIMIT 1;"}

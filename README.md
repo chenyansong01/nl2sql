@@ -215,10 +215,6 @@ cp .env.example .env
 # 使用 DeepSeek (推荐)
 LLM_PROVIDER=deepseek
 DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-
-# 或使用 Qwen
-# LLM_PROVIDER=qwen
-# QWEN_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
 详细配置说明请查看: [docs/LLM\_CONFIG\_GUIDE.md](docs/LLM_CONFIG_GUIDE.md)
