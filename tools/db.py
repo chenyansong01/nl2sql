@@ -212,6 +212,38 @@ def query(sql: str, max_rows: int = 1000) -> Dict[str, Any]:
         }
 
 
+def execute_query(sql: str, max_rows: int = 1000) -> Dict[str, Any]:
+    """Alias for query() for backward compatibility."""
+    return query(sql, max_rows)
+
+
+def format_result(result: Dict[str, Any]) -> str:
+    """Format query result as a readable string."""
+    if not result.get("ok"):
+        return f"查询失败: {result.get('error', '未知错误')}"
+    
+    columns = result.get("columns", [])
+    rows = result.get("rows", [])
+    
+    if not columns or not rows:
+        return "查询成功，无数据返回"
+    
+    lines = []
+    header = " | ".join(str(col) for col in columns)
+    separator = "-+-".join("-" * len(str(col)) for col in columns)
+    lines.append(header)
+    lines.append(separator)
+    
+    for row in rows[:10]:
+        line = " | ".join(str(val) if val is not None else "NULL" for val in row)
+        lines.append(line)
+    
+    if len(rows) > 10:
+        lines.append(f"... ({len(rows) - 10} more rows)")
+    
+    return "\n".join(lines)
+
+
 def get_table_names() -> List[str]:
     """Get list of all table names in the database."""
     db_path = _get_db_path()

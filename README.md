@@ -71,7 +71,7 @@
 - ✅ 实现多阶段 Dockerfile (M13: base/development/production/init)
 - ✅ 实现 Docker Compose 多环境配置 (M13: dev/prod/init)
 - ✅ 实现一键部署脚本 (M13: deploy.sh)
-- ✅ 实现数据自动初始化 (M13: init_data.py)
+- ✅ 实现数据自动初始化 (M13: init\_data.py)
 - ✅ 实现 Nginx 反向代理配置 (M13: 生产环境)
 - ✅ 实现 Prometheus 监控配置 (M13: 可观测性)
 
@@ -242,9 +242,10 @@ python -m streamlit run frontend/app.py --server.port 8501
 ```
 
 访问地址：
-- **前端界面**: http://localhost:8501
-- **健康检查**: http://localhost:8000/health
-- **OpenAPI 规范**: http://localhost:8000/openapi.json
+
+- **前端界面**: <http://localhost:8501>
+- **健康检查**: <http://localhost:8000/health>
+- **OpenAPI 规范**: <http://localhost:8000/openapi.json>
 
 #### 方式二：命令行交互
 
@@ -290,17 +291,17 @@ python eval/report_generator.py --input eval/results_*.json  # 生成 HTML 报�
 
 #### API 端点
 
-| 端点 | 方法 | 说明 |
-|------|------|------|
-| `/health` | GET | 健康检查 |
-| `/api/v1/query` | POST | 执行查询 |
-| `/api/v1/sessions` | GET | 列出会话 |
-| `/api/v1/sessions/{id}` | GET | 会话详情 |
-| `/api/v1/sessions/{id}/history` | GET | 查询历史 |
-| `/api/v1/sessions/{id}/traces` | GET | 追踪信息 |
-| `/api/v1/sessions/{id}/analyze` | GET | 性能分析 |
-| `/api/v1/cache/stats` | GET | 缓存统计 |
-| `/api/v1/cache` | DELETE | 清空缓存 |
+| 端点                              | 方法     | 说明   |
+| ------------------------------- | ------ | ---- |
+| `/health`                       | GET    | 健康检查 |
+| `/api/v1/query`                 | POST   | 执行查询 |
+| `/api/v1/sessions`              | GET    | 列出会话 |
+| `/api/v1/sessions/{id}`         | GET    | 会话详情 |
+| `/api/v1/sessions/{id}/history` | GET    | 查询历史 |
+| `/api/v1/sessions/{id}/traces`  | GET    | 追踪信息 |
+| `/api/v1/sessions/{id}/analyze` | GET    | 性能分析 |
+| `/api/v1/cache/stats`           | GET    | 缓存统计 |
+| `/api/v1/cache`                 | DELETE | 清空缓存 |
 
 #### curl 示例
 
@@ -825,35 +826,35 @@ evaluate (评估结果)
 
 #### 模式组合
 
-| 模式 | enable_rag | enable_dialog | enable_join | 说明 |
-|------|------------|---------------|-------------|------|
-| M5 (基础) | false | false | false | 基础 SQL 生成 |
-| M6 (RAG) | true | false | false | 行业术语增强 |
-| M7 (多轮对话) | false | true | false | 模糊问题澄清 |
-| M8 (多表联结) | false | false | true | 多表 JOIN 优化 |
-| M6+M7 | true | true | false | RAG + 多轮对话 |
-| M6+M8 | true | false | true | RAG + 多表联结 |
-| M7+M8 | false | true | true | 多轮对话 + 多表联结 |
-| **完整模式** | true | true | true | 全功能开启 |
+| 模式        | enable\_rag | enable\_dialog | enable\_join | 说明          |
+| --------- | ----------- | -------------- | ------------ | ----------- |
+| M5 (基础)   | false       | false          | false        | 基础 SQL 生成   |
+| M6 (RAG)  | true        | false          | false        | 行业术语增强      |
+| M7 (多轮对话) | false       | true           | false        | 模糊问题澄清      |
+| M8 (多表联结) | false       | false          | true         | 多表 JOIN 优化  |
+| M6+M7     | true        | true           | false        | RAG + 多轮对话  |
+| M6+M8     | true        | false          | true         | RAG + 多表联结  |
+| M7+M8     | false       | true           | true         | 多轮对话 + 多表联结 |
+| **完整模式**  | true        | true           | true         | 全功能开启       |
 
 #### 节点说明
 
-| 节点 | 模块 | 功能 |
-|------|------|------|
-| parse_intent | M0 | 解析用户意图 |
-| schema_loader | M3 | 动态加载数据库 Schema |
-| clarify_intent | M7 | 检测问题模糊性 |
-| generate_clarification | M7 | 生成澄清问题 |
-| normalize_query | M7 | 规范化问题 |
-| analyze_relations | M8 | 分析表间关系 |
-| generate_join_path | M8 | 生成最优 JOIN 路径 |
-| rag_retrieval | M6 | RAG 检索增强 |
-| generate_sql | M1 | LLM 生成 SQL |
-| validate_sql | M4 | SQL 语法/Schema/安全校验 |
-| critique_sql | M4 | LLM 自修复错误 SQL |
-| execute_sql | M2/M5 | 沙箱执行 SQL |
-| answer_builder | M9 | 生成自然语言回答 |
-| evaluate | M10 | 评估查询结果 |
+| 节点                      | 模块    | 功能                 |
+| ----------------------- | ----- | ------------------ |
+| parse\_intent           | M0    | 解析用户意图             |
+| schema\_loader          | M3    | 动态加载数据库 Schema     |
+| clarify\_intent         | M7    | 检测问题模糊性            |
+| generate\_clarification | M7    | 生成澄清问题             |
+| normalize\_query        | M7    | 规范化问题              |
+| analyze\_relations      | M8    | 分析表间关系             |
+| generate\_join\_path    | M8    | 生成最优 JOIN 路径       |
+| rag\_retrieval          | M6    | RAG 检索增强           |
+| generate\_sql           | M1    | LLM 生成 SQL         |
+| validate\_sql           | M4    | SQL 语法/Schema/安全校验 |
+| critique\_sql           | M4    | LLM 自修复错误 SQL      |
+| execute\_sql            | M2/M5 | 沙箱执行 SQL           |
+| answer\_builder         | M9    | 生成自然语言回答           |
+| evaluate                | M10   | 评估查询结果             |
 
 ### 图节点 (`graphs/base_graph.py`)
 
@@ -951,60 +952,6 @@ evaluate (评估结果)
 - `QA_PAIRS`: 41 个历史问题和 SQL 模板
 - `JARGON_TEST_DATASET`: 32 个黑话测试用例
 
-## 安全配置
-
-在 `configs/dev.yaml` 中配置安全参数:
-
-```yaml
-security:
-  enable_sandbox: true
-  allowed_operations: ["SELECT"]
-  max_execution_time: 10
-  max_result_rows: 1000
-```
-
-## 下一步
-
-- ✅ **M6 (06-rag-domain-qa)**: RAG 行业黑话与 QA-SQL 检索 (已完成)
-- ✅ **M7 (07-dialog-clarify)**: 多轮澄清与意图消歧 (已完成)
-- ✅ **M8 (08-join-fewshot)**: 多表联结与少样本模板 (已完成)
-- ✅ **M9 (09-answer-builder)**: 结果解释与自然语言回答 (已完成)
-- ✅ **M10 (10-eval-benchmark)**: 系统评测框架 (已完成)
-- ✅ **M11 (11-observability)**: 系统观测与日志 (已完成)
-- ✅ **M12 (12-api-ui)**: Web API 与前端界面 (已完成)
-- ✅ **M13 (13-deploy)**: 部署与配置 (已完成)
-
-## 实践任务
-
-### 任务 1: 扩展 Intent 解析
-
-在 `parse_intent_node` 中添加更多意图分析:
-
-- 检测问题类型 (统计/查询/排序)
-- 提取关键词 (表名、字段名等)
-
-### 任务 2: 增强校验规则
-
-在 `validate_sql.py` 中添加语义级校验:
-
-- SELECT \* + GROUP BY 但缺少聚合函数
-- HAVING 无 GROUP BY
-- ORDER BY 引用不存在的别名
-
-### 任务 3: 校验规则可配置化
-
-将校验规则提取为配置,支持动态开关:
-
-```yaml
-validation:
-  enabled: true
-  max_retries: 3
-  rules:
-    syntax_check: true
-    schema_check: true
-    safety_check: true
-```
-
 ## 常见问题
 
 **Q: 运行时提示 ModuleNotFoundError?**
@@ -1053,15 +1000,16 @@ A: 运行 `python -m uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload` �
 A: 运行 `python -m streamlit run frontend/app.py --server.port 8501` 或使用启动脚本 `bash scripts/start_frontend.sh`。
 
 **Q: M12 API 如何调用?**
-A: 使用 HTTP POST 请求调用 `/api/v1/query` 端点，传入 `question` 参数。详细 API 文档访问 http://localhost:8000/docs。
+A: 使用 HTTP POST 请求调用 `/api/v1/query` 端点，传入 `question` 参数。详细 API 文档访问 <http://localhost:8000/docs。>
 
 **Q: API 文档（/docs 或 /redoc）无法加载?**
 A: 由于 CDN 网络问题，已禁用 Swagger UI 和 ReDoc 文档。请使用以下方式：
-1. 使用前端界面 http://localhost:8501 进行交互
-2. 使用 curl 命令测试 API
-3. 查看 OpenAPI 规范 http://localhost:8000/openapi.json
 
-**Q: RAG 检索失败（rag_enriched: false）?**
+1. 使用前端界面 <http://localhost:8501> 进行交互
+2. 使用 curl 命令测试 API
+3. 查看 OpenAPI 规范 <http://localhost:8000/openapi.json>
+
+**Q: RAG 检索失败（rag\_enriched: false）?**
 A: 需要初始化 RAG 向量存储：`python tools/init_vector_store.py`
 
 **Q: 查询执行时间过长?**

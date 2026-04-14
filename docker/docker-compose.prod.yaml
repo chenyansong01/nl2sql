@@ -46,6 +46,7 @@ services:
       - ENVIRONMENT=production
       - LOG_LEVEL=INFO
       - LLM_PROVIDER=${LLM_PROVIDER:-deepseek}
+      - LLM_TIMEOUT=${LLM_TIMEOUT:-120}
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
       - QWEN_API_KEY=${QWEN_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
@@ -74,10 +75,10 @@ services:
       retries: 3
       start_period: 15s
     logging:
-      driver: "fluentd"
+      driver: "json-file"
       options:
-        fluentd-address: "fluentd:24224"
-        tag: "nl2sql.api"
+        max-size: "10m"
+        max-file: "3"
 
   # ---------------------------------------------------------------------------
   # NL2SQL Frontend Service

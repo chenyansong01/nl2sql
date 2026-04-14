@@ -26,6 +26,7 @@ Dockerfile (Multi-stage)
 ### 服务编排架构
 
 #### Development Environment (docker-compose.dev.yaml)
+
 ```
 ├── nl2sql         # 主应用服务
 ├── redis          # 缓存服务
@@ -36,6 +37,7 @@ Dockerfile (Multi-stage)
 ```
 
 #### Production Environment (docker-compose.prod.yaml)
+
 ```
 ├── nl2sql         # 主应用服务
 ├── redis          # 缓存服务
@@ -101,13 +103,13 @@ python start_m13_demo.py
 
 ```bash
 # 开发环境
-docker-compose -f docker/docker-compose.dev.yaml up -d
+docker compose -f docker/docker-compose.dev.yaml up -d
 
 # 生产环境
-docker-compose -f docker/docker-compose.prod.yaml up -d
+docker compose -f docker/docker-compose.prod.yaml up -d
 
 # 初始化数据
-docker-compose -f docker/docker-compose.init.yaml up --build
+docker compose -f docker/docker-compose.init.yaml up --build
 ```
 
 ### 方式三：手动部署
@@ -127,23 +129,25 @@ python -m streamlit run frontend/app.py --server.port 8501
 
 ### 环境变量
 
-| 变量名 | 说明 | 默认值 |
-|--------|------|--------|
-| `LLM_PROVIDER` | LLM 提供商 | `deepseek` |
-| `DEEPSEEK_API_KEY` | DeepSeek API Key | - |
-| `ENVIRONMENT` | 运行环境 | `development` |
-| `LOG_LEVEL` | 日志级别 | `INFO` |
-| `REDIS_URL` | Redis 连接地址 | `redis://localhost:6379` |
+| 变量名                | 说明               | 默认值                      |
+| ------------------ | ---------------- | ------------------------ |
+| `LLM_PROVIDER`     | LLM 提供商          | `deepseek`               |
+| `DEEPSEEK_API_KEY` | DeepSeek API Key | -                        |
+| `ENVIRONMENT`      | 运行环境             | `development`            |
+| `LOG_LEVEL`        | 日志级别             | `INFO`                   |
+| `REDIS_URL`        | Redis 连接地址       | `redis://localhost:6379` |
 
 ### 多环境配置
 
 #### 开发环境 (dev.yaml)
+
 - 调试模式启用
 - 热重载支持
 - 详细日志输出
 - 监控服务启用
 
 #### 生产环境 (prod.yaml)
+
 - 安全加固配置
 - 资源限制设置
 - 日志聚合配置
@@ -168,12 +172,14 @@ python -m streamlit run frontend/app.py --server.port 8501
 ## 🔒 安全配置
 
 ### 网络安全
+
 - Nginx 反向代理
 - HTTPS 支持
 - CORS 配置
 - Rate Limiting
 
 ### 应用安全
+
 - 非 root 用户运行
 - 只读文件系统
 - 资源限制
@@ -210,6 +216,7 @@ python tests/test_m13_acceptance.py
 ### 常见问题
 
 **Q: Docker 构建失败？**
+
 ```bash
 # 清理 Docker 缓存
 docker system prune -a
@@ -220,6 +227,7 @@ docker-compose -f docker/docker-compose.dev.yaml build --no-cache
 ```
 
 **Q: 服务无法启动？**
+
 ```bash
 # 查看日志
 docker-compose -f docker/docker-compose.dev.yaml logs nl2sql
@@ -229,6 +237,7 @@ netstat -tlnp | grep -E '8000|8501|6379'
 ```
 
 **Q: 数据初始化失败？**
+
 ```bash
 # 手动初始化
 python scripts/init_data.py --force
@@ -250,3 +259,4 @@ chmod -R 755 data/ logs/
 - 设置自动备份策略
 - 配置日志告警规则
 - 性能调优
+

@@ -22,7 +22,8 @@ services:
     environment:
       - ENVIRONMENT=development
       - LOG_LEVEL=DEBUG
-      - LLM_PROVIDER=${LLM_PROVIDER:-deepseek}
+      - LLM_PROVIDER=${LLM_PROVIDER:-qwen}
+      - LLM_TIMEOUT=${LLM_TIMEOUT:-120}
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
       - QWEN_API_KEY=${QWEN_API_KEY:-}
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
